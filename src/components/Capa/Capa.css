@@ -1,5 +1,3 @@
-@import "tailwindcss";
-
-.mbs{
-    margin-block-start: -250px;
+.mbs {
+  margin-block-start: -250px;
 }
