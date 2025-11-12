@@ -3,6 +3,7 @@ import { getProfile, logout } from '../utils/auth';
 import Head from '../components/Head';
 import Capa from '../components/Capa';
 import Paralax from '../components/Paralax';
+import Footer from '../components/Footer';
 
 export default function Home() {
   const [profile, setProfile] = useState(null);
@@ -25,7 +26,7 @@ export default function Home() {
         <Paralax />
       </main>
       
-      {/*espaço pra footer*/}
+      <Footer />
 
     </div>
   );

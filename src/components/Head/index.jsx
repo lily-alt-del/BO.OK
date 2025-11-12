@@ -1,9 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import logo from '../../assets/logo.png';
 import './Head.css';
+import logo from '../../assets/logo.png';
+import logodark from '../../assets/logodark.png';
+import { Link } from 'react-router-dom';
+import { useTheme } from '../../context/ThemeContext'; // ✅ Importa o hook customizado
 
 export default function Head({ profile, handleLogout }) {
+    const { darkMode, toggleDarkMode } = useTheme();
+    // A função toggleHandleDark agora é simplesmente toggleDarkMode
+    // e não precisa ser definida aqui, pois vem do contexto.
 
     const AuthSection = () => {
         if (profile) {
@@ -29,10 +34,10 @@ export default function Head({ profile, handleLogout }) {
         } else {
             return (
                 <div className='flex gap-4'>
-                    <Link to="/login" className='bg-white text-emerald-500 rounded-md py-2 px-3 cursor-pointer hover:bg-emerald-100 transition duration-150'>
+                    <Link to="/login" className={`rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'bg-gray-700 text-emerald-300 border-emerald-500 border' : 'bg-white text-emerald-500'}`}>
                         Entrar
                     </Link>
-                    <Link to="/signup" className='text-white py-2 px-3 cursor-pointer hover:bg-emerald-600 rounded-md transition duration-150'>
+                    <Link to="/cadastro" className={`py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300' : 'text-white'}`}>
                         Cadastre-se
                     </Link>
                 </div>
@@ -41,17 +46,17 @@ export default function Head({ profile, handleLogout }) {
     };
 
     return (
-        <header className='flex bg-emerald-500 p-6 justify-around items-center gap-20 shadow-md'>
+        <header className={`flex bg-emerald-500 p-6 justify-around items-center gap-20 ${darkMode ? 'dark-mode bg-gray-700' : ''}`}>
             
             <Link to="/" className="flex items-center gap-2">
-                <img src={logo} alt="logo" className="w-20" />
+                <img src={darkMode ? logodark : logo} alt="logo" className="w-20" />
             </Link>
 
-            <div className='block sm:flex text-emerald-500 bg-white p-2 rounded-3xl items-center appearance-none'>
+            <div className={`search-bar sm:flex p-2 rounded-3xl ${darkMode ? 'bg-gray-700 text-emerald-300 border-emerald-500 border' : 'bg-white text-emerald-500'}`}>
                 <input
                     type="text"
                     placeholder='Procurar'
-                    className='text-emerald-500 border-none outline-none bg-transparent placeholder-emerald-400'
+                    className={`text-emerald-300 border-none outline-none bg-transparent placeholder-emerald-300`}
                 />
                 <button className='px-3 border-l-2 border-emerald-400'>
                     <ion-icon name="search-outline"></ion-icon>
