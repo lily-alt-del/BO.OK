@@ -13,7 +13,7 @@ export default function Home() {
   }, []);
   const handleLogout = () => {
     logout();
-    window.location.href = '/login'; 
+    window.location.href = '/'; 
   };
 
   return (
@@ -21,7 +21,7 @@ export default function Home() {
     
       <Head profile={profile} handleLogout={handleLogout} /> 
 
-      <main className="flex-grow">
+      <main>
         <Capa />
         <Paralax />
       </main>

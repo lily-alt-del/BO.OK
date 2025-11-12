@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext'; // ✅ Importa o hook customizado
 
 export default function Head({ profile, handleLogout }) {
-    const { darkMode, toggleDarkMode } = useTheme();
+    const { darkMode } = useTheme();
     // A função toggleHandleDark agora é simplesmente toggleDarkMode
     // e não precisa ser definida aqui, pois vem do contexto.
 
@@ -14,12 +14,12 @@ export default function Head({ profile, handleLogout }) {
         if (profile) {
             return (
                 <div className='flex items-center gap-4'>
-                    <span className='text-white font-medium'>
-                        Olá, {profile.name}!
+                    <span className={`font-medium ${darkMode ? 'border p-2 px-3 rounded-md text-emerald-300' : 'text-white'}`}>
+                        {profile.name}
                     </span>
                     <button 
                         onClick={handleLogout}
-                        className='bg-white text-emerald-500 rounded-md py-2 px-3 cursor-pointer flex items-center gap-1 hover:bg-emerald-100 transition duration-150'
+                        className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`}
                         title="Sair da conta"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-log-out">

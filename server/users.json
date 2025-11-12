@@ -34,5 +34,11 @@
     "name": "lily",
     "email": "lily@gmail.com",
     "password": "$2b$10$6qqDwqu9xU/1vavMSQGQOOXfmnjDE/pcknUBbEeyCjZ36cPtZ/3Oq"
+  },
+  {
+    "id": "1762974599710",
+    "name": "juju",
+    "email": "abuble@gmail.com",
+    "password": "$2b$10$W2Ss.KPngQM5hpZ2GPC/GulTqxoNt71KLmolhNa8BMvXC/vuMx2Tm"
   }
 ]
