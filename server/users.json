@@ -1,0 +1,44 @@
+[
+  {
+    "id": "1761016098289",
+    "name": "teste",
+    "email": "teste@email.com",
+    "password": "$2b$10$muvXu4S9RxUyWsg9fgXDE.jy/7YST9.z97K0iFBDS9/ePi5Zzrnrq"
+  },
+  {
+    "id": "1761023244864",
+    "name": "reste",
+    "email": "reste@email.com",
+    "password": "$2b$10$6LNIx417zSHq35sUcUrGUuAMJvm3H3A0zRnWU1r.cEc0zSydym/FW"
+  },
+  {
+    "id": "1762279208747",
+    "name": "qwe",
+    "email": "qwe@email.com",
+    "password": "$2b$10$EXOzmXS2XzUTa49oWVRKfeOZplg0sl5Igu.s1/721KItAPuNAvjTu"
+  },
+  {
+    "id": "1762797004286",
+    "name": "gabriel",
+    "email": "gp@email.com",
+    "password": "$2b$10$qOiJh9wMo6Tu.7Iwa5H6QuzdBQhPv7.iJHX5rWxroAnXdUOfvnBbi"
+  },
+  {
+    "id": "1762797043510",
+    "name": "nome",
+    "email": "email@email.com",
+    "password": "$2b$10$k.ZSHyiAFHaugr8c2TmrD.guGyOvp.jklucY1w111Yr6sQ0IJ2/pC"
+  },
+  {
+    "id": "1762879132923",
+    "name": "lily",
+    "email": "lily@gmail.com",
+    "password": "$2b$10$6qqDwqu9xU/1vavMSQGQOOXfmnjDE/pcknUBbEeyCjZ36cPtZ/3Oq"
+  },
+  {
+    "id": "1762974599710",
+    "name": "juju",
+    "email": "abuble@gmail.com",
+    "password": "$2b$10$W2Ss.KPngQM5hpZ2GPC/GulTqxoNt71KLmolhNa8BMvXC/vuMx2Tm"
+  }
+]
