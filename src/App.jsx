@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import Login from './pages/Login/index.jsx'; 
 import Cadastro from './pages/Cadastro/index.jsx';
+import Perfil from './pages/Perfil/index.jsx';
 import { getToken } from './utils/auth';
 import { useTheme } from './context/ThemeContext'; // Importa o hook useTheme
 
@@ -41,6 +42,8 @@ export default function App() {
 
         <Route path="/login" element={<Login />} />
         <Route path="/cadastro" element={<Cadastro />} />
+
+        <Route path='/perfil' element={<Perfil />} />
         
         <Route path="*" element={<Navigate to="/" replace />} />
         

@@ -26,9 +26,9 @@ export default function Login() {
   };
 
   return (
-    <div className={`min-h-screen flex items-center justify-center p-4 bg-gray-900`}>
-      <div className={`w-full max-w-md p-8 border-2 rounded-xl shadow ${darkMode ? 'bg-gray-700 border-emerald-700' : 'bg-slate-50 border-emerald-500'} `}>
-        <h2 className={`text-2xl font-semibold mb-6 ${darkMode ? 'text-emerald-600' : ''} `}>Entrar</h2>
+    <div className={`min-h-screen flex items-center justify-center p-4 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
+      <div className={`w-full max-w-md p-8 border-2 rounded-xl shadow ${darkMode ? 'bg-gray-700 border-emerald-500' : 'bg-slate-50 border-emerald-500'} `}>
+        <h2 className={`text-2xl font-semibold mb-6 ${darkMode ? 'text-emerald-500' : 'text-emerald-500'} `}>Entrar</h2>
         {err && <div className="mb-4 text-red-600">{err}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

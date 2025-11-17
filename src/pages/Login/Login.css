@@ -5,3 +5,15 @@
     padding: 0;
     box-sizing: border-box;
 }
+
+.bg-darkmode{
+    background-image: url('../../assets/capadark.png');
+    position: absolute;
+    background-repeat: no-repeat;
+}
+
+.bg-lightmode{
+    background-image: url('../../assets/capa.png');
+    position: absolute;
+    background-repeat: no-repeat;
+}
