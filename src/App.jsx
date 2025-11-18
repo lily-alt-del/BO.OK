@@ -4,6 +4,7 @@ import Home from './pages/Home';
 import Login from './pages/Login/index.jsx'; 
 import Cadastro from './pages/Cadastro/index.jsx';
 import Perfil from './pages/Perfil/index.jsx';
+import Book from './pages/Book/index.jsx';
 import { getToken } from './utils/auth';
 import { useTheme } from './context/ThemeContext'; // Importa o hook useTheme
 
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/cadastro" element={<Cadastro />} />
 
         <Route path='/perfil' element={<Perfil />} />
+        <Route path='/book' element={<Book />} />
         
         <Route path="*" element={<Navigate to="/" replace />} />
         
