@@ -10,6 +10,7 @@ import Login from './pages/Login/index.jsx';
 import Cadastro from './pages/Cadastro/index.jsx';
 import AddBookPage from './pages/AddBook/AddBookPage.jsx';
 import Perfil from './pages/Perfil/index.jsx';
+import Livro from './pages/Livro/index.jsx';
 
 // --- Componente de Layout (O seu, está perfeito) ---
 function Layout({ children }) {
@@ -46,6 +47,7 @@ export default function App() {
         {/* --- ROTA PÚBLICA PRINCIPAL --- */}
         {/* ✅ A Home é acessível por todos. O Header dentro dela decidirá o que mostrar. */}
         <Route path="/" element={<Home />} />
+        <Route path="/livro" element={<Livro />}/>
 
         {/* --- ROTAS PÚBLICAS ESPECÍFICAS --- */}
         {/* Acessíveis apenas por usuários NÃO logados */}
