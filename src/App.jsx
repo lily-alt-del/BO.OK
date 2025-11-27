@@ -1,5 +1,3 @@
-// src/App.jsx (Versão Final para Home Pública)
-
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useTheme } from './context/ThemeContext';
 import { useAuth } from './context/AuthContext';
@@ -10,8 +8,13 @@ import Login from './pages/Login/index.jsx';
 import Cadastro from './pages/Cadastro/index.jsx';
 import AddBookPage from './pages/AddBook/AddBookPage.jsx';
 import Perfil from './pages/Perfil/index.jsx';
+// ===========================================================
+//      1. IMPORTE A NOVA PÁGINA DE EDIÇÃO DE PERFIL
+// ===========================================================
+import EditarPerfil from './pages/editarperfil/EditarPerfil.jsx'; // Ajuste o caminho se necessário
 
-// --- Componente de Layout (O seu, está perfeito) ---
+
+// --- Componente de Layout ---
 function Layout({ children }) {
   const { darkMode } = useTheme();
   return (
@@ -21,22 +24,23 @@ function Layout({ children }) {
   );
 }
 
-// --- Componente de Rota Protegida (Para páginas que EXIGEM login) ---
+// --- Componente de Rota Protegida ---
+// CORREÇÃO: Use 'user' em vez de 'profile' para consistência com o AuthContext
 const ProtectedRoute = ({ children }) => {
-  const { profile, loading } = useAuth();
+  const { user, loading } = useAuth(); // CORRETO
   if (loading) return <div>Carregando...</div>;
-  if (!profile) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace />; // CORRETO
   return children;
 };
 
-// --- Componente para Rotas Públicas (Login/Cadastro) ---
+// --- Componente para Rotas Públicas ---
+// CORREÇÃO: Use 'user' em vez de 'profile' para consistência com o AuthContext
 const PublicRoute = ({ children }) => {
-  const { profile, loading } = useAuth();
+  const { user, loading } = useAuth(); // CORRETO
   if (loading) return <div>Carregando...</div>;
-  if (profile) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/" replace />; // CORRETO
   return children;
 };
-
 
 // --- Componente App Principal com a Lógica Correta ---
 export default function App() {
@@ -44,51 +48,41 @@ export default function App() {
     <Layout>
       <Routes>
         {/* --- ROTA PÚBLICA PRINCIPAL --- */}
-        {/* ✅ A Home é acessível por todos. O Header dentro dela decidirá o que mostrar. */}
         <Route path="/" element={<Home />} />
 
-        {/* --- ROTAS PÚBLICAS ESPECÍFICAS --- */}
-        {/* Acessíveis apenas por usuários NÃO logados */}
+        {/* --- ROTAS PÚBLICAS ESPECÍFICAS (NÃO LOGADOS) --- */}
         <Route 
           path="/login" 
-          element={
-            <PublicRoute>
-              <Login />
-            </PublicRoute>
-          } 
+          element={<PublicRoute><Login /></PublicRoute>} 
         />
         <Route 
           path="/cadastro" 
-          element={
-            <PublicRoute>
-              <Cadastro />
-            </PublicRoute>
-          } 
+          element={<PublicRoute><Cadastro /></PublicRoute>} 
         />
 
-        {/* --- ROTAS PROTEGIDAS --- */}
-        {/* Acessíveis apenas por usuários LOGADOS */}
+        {/* --- ROTAS PROTEGIDAS (LOGADOS) --- */}
         <Route 
           path="/livros/add" 
-          element={
-            <ProtectedRoute>
-              <AddBookPage />
-            </ProtectedRoute>
-          } 
+          element={<ProtectedRoute><AddBookPage /></ProtectedRoute>} 
+        />
+        <Route
+          path="/perfil"
+          element={<ProtectedRoute><Perfil /></ProtectedRoute>}
         />
         
-        {/* Rota de Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* ===========================================================
+              2. ADICIONE A NOVA ROTA PROTEGIDA AQUI
+           =========================================================== */}
         <Route
-        path="/perfil"
-        element={
-          <ProtectedRoute>
-            <Perfil />
-          </ProtectedRoute>
-        }/>
+          path="/perfil/editar"
+          element={<ProtectedRoute><EditarPerfil /></ProtectedRoute>}
+        />
+        {/* =========================================================== */}
+
+        {/* Rota de Fallback (qualquer outra URL redireciona para a home) */}
+        <Route path="*" element={<Navigate to="/" replace />} />
 
       </Routes>
     </Layout>
   );
 }
-

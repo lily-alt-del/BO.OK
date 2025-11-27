@@ -1,61 +1,65 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import * as auth from '../utils/auth'; // ✅ Importa TODAS as funções do seu arquivo auth.js
-import { useTheme } from './ThemeContext'; // Você já tem um contexto de tema, vamos seguir o padrão
+import * as auth from '../utils/auth';
 
-// 1. Criar o Contexto
 const AuthContext = createContext(null);
 
-// 2. Criar o Provedor (o componente que vai gerenciar os dados)
 export function AuthProvider({ children }) {
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true); // Estado para saber se ainda estamos carregando o perfil
+  // PADRONIZADO: Usando 'user' e 'setUser'
+  const [user, setUser] = useState(null); 
+  const [loading, setLoading] = useState(true);
+
+  const fetchUser = async () => {
+    const token = auth.getToken();
+    if (token) {
+      try {
+        const userData = await auth.getProfile();
+        setUser(userData); // Usa a função correta
+      } catch (error) {
+        console.error("Falha ao buscar usuário, limpando token.", error);
+        auth.logout();
+        setUser(null); // Usa a função correta
+      }
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
-    // Função para carregar o perfil do usuário ao iniciar a app
-    async function loadProfile() {
-      const token = auth.getToken();
-      if (token) {
-        try {
-          const userProfile = await auth.getProfile();
-          setProfile(userProfile); // Salva o perfil no estado
-        } catch (error) {
-          console.error("Falha ao buscar perfil, token inválido?", error);
-          auth.logout(); // Limpa o token inválido
-          setProfile(null);
-        }
-      }
-      setLoading(false); // Termina o carregamento
-    }
-
-    loadProfile();
+    fetchUser();
   }, []);
 
-  // Função de logout que atualiza o estado
+  const handleLogin = async (credentials) => {
+    await auth.login(credentials);
+    await fetchUser();
+  };
+
   const handleLogout = () => {
     auth.logout();
-    setProfile(null);
-    // Opcional: redirecionar para a página de login
-    // window.location.href = '/login';
+    setUser(null);
   };
 
-  // O valor que será compartilhado com todos os componentes filhos
+  const refreshUser = async () => {
+    setLoading(true);
+    await fetchUser();
+  };
+
+  // PADRONIZADO: Expondo 'user'
   const value = {
-    profile,
+    user, 
     loading,
-    login: auth.login, // Passando a função de login original
-    register: auth.register, // Passando a função de registro
-    logout: handleLogout, // Usando nossa função de logout que limpa o estado
+    login: handleLogin,
+    register: auth.register,
+    logout: handleLogout,
+    refreshUser,
   };
 
-  // Não renderiza nada até que o perfil inicial seja carregado
+  // Não renderiza a aplicação enquanto o estado inicial de auth não for resolvido
   if (loading) {
-    return <div>Carregando...</div>; // Ou um componente de spinner/loading
+    return <div>Carregando aplicação...</div>;
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// 3. Criar um Hook customizado para facilitar o uso do contexto
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {

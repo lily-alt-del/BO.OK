@@ -1,131 +1,169 @@
-// src/pages/AddBookPage.jsx
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom'; // Para redirecionar após o sucesso
-import Header from '../../components/Head'; // Incluindo o header
+import { useNavigate } from 'react-router-dom';
+import Header from '../../components/Head';
+import { useTheme } from '../../context/ThemeContext'; 
 
 function AddBookPage() {
   const navigate = useNavigate();
+  const { darkMode } = useTheme();
+
   const [formData, setFormData] = useState({
     titulo: '',
     autor: '',
     paginas: '',
-    // Adicione todos os outros campos do seu modelo aqui com valores iniciais vazios
     ano_lancamento: '',
     Pais: '',
     lingua_matris: '',
     duracao_leitura: '',
     editora: '',
     descricao_livro: '',
-    novo_livro: false,
   });
+  const [imagem, setImagem] = useState(null);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false); // Estado de loading para o botão
 
   const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
+    const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'checkbox' ? checked : value
+      [name]: value
     }));
+  };
+
+  const handleImagemChange = (e) => {
+    setImagem(e.target.files[0]);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
+    // =================================================================
+    //      VALIDAÇÃO ANTES DO ENVIO
+    // =================================================================
+    if (formData.paginas && parseInt(formData.paginas, 10) < 1) {
+      setError('O número de páginas não pode ser menor que 1.');
+      return;
+    }
+    if (formData.ano_lancamento && parseInt(formData.ano_lancamento, 10) < 1) {
+      setError('O ano de lançamento não pode ser menor que 1.');
+      return;
+    }
+    // =================================================================
+
+    setLoading(true);
+    
+    const data = new FormData();
+    Object.keys(formData).forEach(key => {
+      data.append(key, formData[key]);
+    });
+    if (imagem) {
+      data.append('imagem', imagem);
+    }
+
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Você não está logado. Por favor, faça o login para adicionar um livro.');
+      }
+  
       const response = await fetch('http://localhost:4000/livros/add', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData ),
-      });
-
+        headers: { 'Authorization': `Bearer ${token}` },
+        body: data,
+      } );
+  
       if (!response.ok) {
-        throw new Error('Falha ao criar o livro. Tente novamente.');
+        // Tenta pegar uma mensagem de erro mais específica do backend
+        const errorData = await response.json().catch(() => ({ message: 'Ocorreu um erro no servidor.' }));
+        throw new Error(errorData.message || 'Falha ao adicionar o livro.');
       }
-      
-      // Se a resposta do backend for um redirect, o fetch não segue automaticamente.
-      // Então, redirecionamos manualmente no frontend.
-      navigate('/perfil'); // Redireciona para a lista de livros
-
+  
+      navigate('/perfil');
+  
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false); // Garante que o loading termine mesmo se der erro
     }
   };
 
   return (
-    <div className="bg-neutral-100 min-h-screen">
+    <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-100'}`}> 
       <Header />
-      <main className="container mx-auto mt-10 px-4">
-        <div className="max-w-2xl mx-auto bg-white p-8 rounded-lg shadow-md">
-          <h1 className="text-2xl font-bold text-gray-800 mb-6">Adicionar Novo Livro</h1>
+      <main className="container mx-auto mt-10 px-4 pb-10">
+        <div className={`max-w-2xl mx-auto p-8 rounded-lg shadow-md ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white'}`}>
+          
+          <h1 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>Adicionar Novo Livro</h1>
+          
           {error && <p className="text-red-500 bg-red-100 p-3 rounded-md mb-4">{error}</p>}
           
-          <form onSubmit={handleSubmit}>
-            {/* Campo Título */}
-            <div className="mb-4">
-              <label htmlFor="titulo" className="block text-gray-700 font-semibold mb-2">Título</label>
-              <input type="text" name="titulo" value={formData.titulo} onChange={handleChange} className="w-full px-3 py-2 border border-green-500 rounded-md" required />
-            </div>
-            {/* Campo Autor */}
-            <div className="mb-4">
-              <label htmlFor="autor" className="block text-gray-700 font-semibold mb-2">Autor</label>
-              <input type="text" name="autor" value={formData.autor} onChange={handleChange} className="w-full px-3 py-2 border border-green-500 rounded-md" required />
-            </div>
-            {/* Adicione os outros campos aqui, seguindo o mesmo padrão */}
-            <div className="mb-4">
-              <label htmlFor="paginas" className="block text-gray-700 font-semibold mb-2">Nº de Páginas</label>
-              <input type="number" name="paginas" value={formData.paginas} onChange={handleChange} min="0"  className="w-full px-3 py-2 border border-green-500 rounded-md" />
-            </div>
-            {/*Ano de Lançamento*/}
-            <div className="mb-4">
-              <label htmlFor="ano_lancamento" className="block text-gray-700 font-semibold mb-2">Ano de Lançamento:</label>
-              <input type="number" name="ano_lancamento" value={formData.ano_lancamento} onChange={handleChange} min="0" className="w-full px-3 py-2 border border-green-500 rounded-md" />
-            </div>
-            {/* País */}
-            <div className="mb-4">
-              <label htmlFor="Pais" className="block text-gray-700 font-semibold mb-2">País:</label>
-              <input type="text" name="Pais" value={formData.Pais} onChange={handleChange} className="w-full px-3 py-2 border border-green-500 rounded-md" />
-            </div>
-            {/* Língua Materna */}
-            <div className="mb-4">
-              <label htmlFor="lingua_matris" className="block text-gray-700 font-semibold mb-2">Língua Materna:</label>
-              <input type="text" name="lingua_matris" value={formData.lingua_matris} onChange={handleChange} className="w-full px-3 py-2 border border-green-500   rounded-md" />
-            </div>
-            {/* Duração da Leitura */}
-            <div className="mb-4">
-              <label htmlFor="duracao_leitura" className="block text-gray-700 font-semibold mb-2">Duração da Leitura (rápida, média, lenta):</label>
-              <input type="text" name="duracao_leitura" value={formData.duracao_leitura} onChange={handleChange} className="w-full px-3 py-2 border border-green-500 rounded-md" />
-            </div>  
-            {/* Editora */}
-            <div className="mb-4">
-              <label htmlFor="editora" className="block text-gray-700 font-semibold mb-2">Editora:</label>            
-              <input type="text" name="editora" value={formData.editora} onChange={handleChange} className="w-full px-3 py-2 border border-green-500 rounded-md" />
-            </div>  
-            {/* Descrição do Livro */}
-            <div className="mb-4">
-              <label htmlFor="descricao_livro" className="block text-gray-700 font-semibold mb-2">Descrição do Livro:</label>
-              <textarea name="descricao_livro" value={formData.descricao_livro} onChange={handleChange} className="w-full px-3 py-2 border border-green-500  rounded-md" rows="4" />
-            </div>
-             {/* Novo Livro */}
-            <div className="mb-6">
-             <label htmlFor="novo_livro" className="flex items-center gap-3">
-                <input 
-                  type="checkbox" 
-                  id="novo_livro" 
-                  name="novo_livro" 
-                  checked={formData.novo_livro} // O estado controla se está marcado
-                  onChange={handleChange} // A mesma função 'handleChange' funciona aqui!
-                  className="h-5 w-5 rounded text-indigo-600 focus:ring-emerald-500"
-                />
-                <span className="text-gray-700 font-semibold">Este livro é novo?</span>
-                </label>
-                </div>  
+          <form onSubmit={handleSubmit} className="space-y-4">
             
-              <div className="text-right">
-              <button type="submit" className="bg-emerald-500 text-white font-bold py-2 px-6 rounded-md hover:bg-emerald-700">
-                Salvar Livro
+            {/* Input de Imagem */}
+            <div>
+              <label htmlFor="imagem" className={`block font-semibold mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Capa do Livro</label>
+              <input 
+                type="file" 
+                name="imagem" 
+                accept="image/png, image/jpeg, image/webp"
+                onChange={handleImagemChange} 
+                className={`w-full text-sm rounded-lg border cursor-pointer ${darkMode ? 'text-gray-400 bg-gray-700 border-gray-600 placeholder-gray-400' : 'text-gray-900 bg-gray-50 border-gray-300'}
+                            file:mr-4 file:py-2 file:px-4 file:rounded-l-lg file:border-0 file:font-semibold
+                            ${darkMode ? 'file:bg-emerald-800 file:text-emerald-200 hover:file:bg-emerald-700' : 'file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100'}`}
+              />
+            </div>
+
+            {/* Mapeamento dos campos de texto */}
+            {[
+              { label: 'Título', name: 'titulo', type: 'text', required: true },
+              { label: 'Autor', name: 'autor', type: 'text', required: true },
+              // =================================================================
+              //      MELHORIA: Adicionado 'min="1"' aos campos numéricos
+              // =================================================================
+              { label: 'Nº de Páginas', name: 'paginas', type: 'number', min: 1 },
+              { label: 'Ano de Lançamento', name: 'ano_lancamento', type: 'number', min: 1 },
+              // =================================================================
+              { label: 'País', name: 'Pais', type: 'text' },
+              { label: 'Língua Materna', name: 'lingua_matris', type: 'text' },
+              { label: 'Duração da Leitura', name: 'duracao_leitura', type: 'text', placeholder: 'rápida, média, lenta' },
+              { label: 'Editora', name: 'editora', type: 'text' },
+            ].map(field => (
+              <div key={field.name}>
+                <label htmlFor={field.name} className={`block font-semibold mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>{field.label}</label>
+                <input 
+                  type={field.type} 
+                  name={field.name} 
+                  value={formData[field.name]} 
+                  onChange={handleChange} 
+                  required={field.required}
+                  min={field.min} // Adiciona o atributo 'min' ao input
+                  placeholder={field.placeholder || ''}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`} 
+                />
+              </div>
+            ))}
+            
+            {/* Descrição do Livro (Textarea) */}
+            <div>
+              <label htmlFor="descricao_livro" className={`block font-semibold mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Descrição do Livro</label>
+              <textarea 
+                name="descricao_livro" 
+                value={formData.descricao_livro} 
+                onChange={handleChange} 
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 ${darkMode ? 'bg-gray-700 border-gray-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`} 
+                rows="4" 
+              />
+            </div>
+            
+            {/* Botão de Salvar */}
+            <div className="text-right pt-4">
+              <button 
+                type="submit" 
+                disabled={loading}
+                className="bg-emerald-600 text-white font-bold py-2 px-6 rounded-md hover:bg-emerald-700 transition-colors duration-200 disabled:bg-emerald-400 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Salvando...' : 'Salvar Livro'}
               </button>
             </div>
           </form>

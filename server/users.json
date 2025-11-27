@@ -40,5 +40,11 @@
     "name": "juju",
     "email": "abuble@gmail.com",
     "password": "$2b$10$W2Ss.KPngQM5hpZ2GPC/GulTqxoNt71KLmolhNa8BMvXC/vuMx2Tm"
+  },
+  {
+    "id": "1764101281361",
+    "name": "are",
+    "email": "are@gmail.com",
+    "password": "$2b$10$hshUmpWTwneaGr4vcZmoLepQtoMmUw4hCi7d4L1Mp1QPm0RphVDQ."
   }
 ]

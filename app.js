@@ -1,44 +1,61 @@
-// app.js
+console.log("==========================================================");
+console.log("DIAGNÓSTICO DE CAMINHO DO PROCESSO NODE.JS");
+console.log("O Node.js está rodando a partir de:", process.cwd());
+console.log("==========================================================");
+// =================================================================
 
 const express = require('express');
-const cors = require('cors');
+const cors = require('cors'); // Certifique-se de que está importado
 const bodyParser = require('body-parser');
-const db = require('./db/connection'); // Sua conexão com o banco de dados dos livros
-const app = express();
+const path = require('path');
+const db = require('./db/connection');
 
+const app = express();
 const PORT = 4000;
 
-// --- Middlewares Essenciais ---
-// cors() permite que o frontend (ex: localhost:5173) se comunique com o backend (localhost:4000)
-app.use(cors()); 
-// bodyParser.json() permite que o servidor entenda o corpo de requisições enviado como JSON
-app.use(bodyParser.json()); 
+// =================================================================
+//      MIDDLEWARES - A ORDEM É IMPORTANTE!
+// =================================================================
+
+// 1. CORS: Deve vir primeiro!
+// Isso garante que o servidor responda corretamente às requisições OPTIONS do navegador.
+app.use(cors());
+
+// 2. Body Parsers: Para entender JSON e dados de formulário.
+app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: false }));
 
-// --- Conexão com o Banco de Dados (SQLite para os livros) ---
-db.authenticate()
-    .then(() => console.log("Conexão com o banco de dados (livros) bem-sucedida!"))
-    .catch(err => console.log("Erro ao conectar com o banco de dados (livros):", err));
+// 3. Servir arquivos estáticos (como as imagens dos livros)
+// A pasta 'public' deve estar na raiz do seu projeto back-end.
+app.use(express.static(path.join(__dirname, 'public')));
+
 
 // --- Definição das Rotas ---
-// 1. Importe seus arquivos de rotas
 const livrosRoutes = require('./routes/livros');
-const authRoutes = require('./routes/auth'); // O "Chef de Cozinha" da autenticação
+const authRoutes = require('./routes/auth');
 
-// 2. Conecte os arquivos de rotas aos seus prefixos de URL
-app.use('/livros', livrosRoutes); // Todas as rotas em livros.js começarão com /livros
-app.use('/api', authRoutes);      // Todas as rotas em auth.js começarão com /api
+app.use('/livros', livrosRoutes);
+app.use('/api', authRoutes);
 
-// Rota de teste para verificar se o servidor está no ar
+// Rota de teste
 app.get('/', (req, res) => {
     res.send("Servidor backend do BO.OK está funcionando!");
 });
 
-// Inicia o servidor e o faz ouvir na porta definida
-app.listen(PORT, () => {
-    console.log(`Servidor backend rodando em http://localhost:${PORT}` );
-});
-
-console.log("Arquivo de rotas 'auth.js' carregado:", authRoutes);
+// --- Inicialização do Servidor e Sincronização do DB ---
+db.authenticate()
+  .then(() => {
+    console.log("Conexão com o banco de dados bem-sucedida!");
+    return db.sync({ alter: true });
+  })
+  .then(() => {
+    console.log("Banco de dados sincronizado com sucesso!");
+    app.listen(PORT, () => {
+        console.log(`Servidor backend rodando em http://localhost:${PORT}` );
+    });
+  })
+  .catch(err => {
+    console.error("ERRO FATAL:", err);
+  });
 
 module.exports = app;
