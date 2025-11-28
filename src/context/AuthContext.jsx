@@ -1,35 +1,55 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+// src/context/AuthContext.js (Versão Final com useCallback)
+
+import React, { createContext, useState, useEffect, useContext, useCallback } from 'react';
 import * as auth from '../utils/auth';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  // PADRONIZADO: Usando 'user' e 'setUser'
-  const [user, setUser] = useState(null); 
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUser = async () => {
+  // ===========================================================
+  //      A CORREÇÃO CRÍTICA ESTÁ AQUI
+  // ===========================================================
+  // Envolvemos a função fetchUser com useCallback para garantir que ela
+  // não seja recriada desnecessariamente e sempre tenha a referência correta.
+  const fetchUser = useCallback(async () => {
     const token = auth.getToken();
     if (token) {
       try {
-        const userData = await auth.getProfile();
-        setUser(userData); // Usa a função correta
+        const data = await auth.getProfile();
+  
+        // 🔥 NORMALIZAÇÃO CRÍTICA — GARANTE CAMPOS CONSISTENTES
+        const normalized = {
+          ...data,
+          avatarUrl: data.avatar_url || data.avatarUrl || null,
+          coverUrl: data.cover_url || data.coverUrl || null,
+          bio: data.bio || "",
+          apfs: data.apfs || "",
+          name: data.name || "",
+        };
+  
+        setUser(normalized);
+  
       } catch (error) {
-        console.error("Falha ao buscar usuário, limpando token.", error);
+        console.error("AuthContext: Falha ao buscar perfil.", error);
         auth.logout();
-        setUser(null); // Usa a função correta
+        setUser(null);
       }
     }
     setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchUser();
   }, []);
 
+  // O useEffect inicial agora chama a versão memorizada de fetchUser.
+  useEffect(() => {
+    fetchUser();
+  }, [fetchUser]); // A dependência agora é a própria função.
+
+  // A função de login agora também usa a versão memorizada.
   const handleLogin = async (credentials) => {
     await auth.login(credentials);
-    await fetchUser();
+    await fetchUser(); // Chama a função memorizada para buscar os dados frescos.
   };
 
   const handleLogout = () => {
@@ -37,33 +57,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const refreshUser = async () => {
-    setLoading(true);
-    await fetchUser();
-  };
-
-  // PADRONIZADO: Expondo 'user'
+  // O valor do contexto agora inclui a função fetchUser, que renomeamos para refreshUser
+  // para clareza semântica nos componentes filhos.
   const value = {
-    user, 
+    user,
     loading,
     login: handleLogin,
-    register: auth.register,
     logout: handleLogout,
-    refreshUser,
+    refreshUser: fetchUser, // A página EditarPerfil chamará a função memorizada.
   };
-
-  // Não renderiza a aplicação enquanto o estado inicial de auth não for resolvido
-  if (loading) {
-    return <div>Carregando aplicação...</div>;
-  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth deve ser usado dentro de um AuthProvider');
-  }
+  if (!context) throw new Error('useAuth deve ser usado dentro de um AuthProvider');
   return context;
 }

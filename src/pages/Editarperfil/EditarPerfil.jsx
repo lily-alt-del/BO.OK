@@ -31,7 +31,9 @@ export default function EditarPerfil() {
                 apfs: user.apfs || ''
             });
         }
-    }, [user]);
+        // ✅ Lista de dependências vazia!
+        // Isso faz com que o useEffect rode apenas na montagem inicial do componente.
+    }, []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -102,7 +104,6 @@ export default function EditarPerfil() {
             <main className="container mx-auto mt-10 px-4 pb-10">
                 <div className={`max-w-2xl mx-auto p-8 rounded-lg shadow-md ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white'}`}>
                     <h1 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>Editar Perfil</h1>
-
                     {error && <p className="text-red-500 bg-red-100 p-3 rounded-md mb-4">{error}</p>}
                     {success && <p className="text-green-500 bg-green-100 p-3 rounded-md mb-4">{success}</p>}
 

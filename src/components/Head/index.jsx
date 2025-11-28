@@ -1,26 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-
-// ✅ 1. Importe os hooks de contexto
 import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/AuthContext'; // Importação correta
 
-// Importe seus assets
 import logo from '../../assets/logo.png';
 import logodark from '../../assets/logodark.png';
 import './Head.css';
 
-// ✅ 2. Remova 'profile' e 'handleLogout' das props
 export default function Head() {
-    // ✅ 3. Obtenha os dados diretamente dos contextos
     const { darkMode } = useTheme();
-    const { profile, logout } = useAuth();
+    // ===========================================================
+    //      CORREÇÃO 1: Pedindo 'user' em vez de 'profile'
+    // ===========================================================
+    const { user, logout } = useAuth();
 
-    // Estados para o dropdown
     const [isDropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
 
-    // Efeito para fechar o dropdown ao clicar fora
     useEffect(() => {
         function handleClickOutside(event) {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -32,17 +28,20 @@ export default function Head() {
     }, [dropdownRef]);
 
     const AuthSection = () => {
-        // ✅ 4. A lógica agora usa 'profile' e 'logout' vindos diretamente do useAuth()
-        if (profile) {
-            // Renderiza o dropdown com a setinha
+        // ===========================================================
+        //      CORREÇÃO 2: Verificando 'user' em vez de 'profile'
+        // ===========================================================
+        if (user) {
+            // Usuário está LOGADO
             return (
                 <div className='relative' ref={dropdownRef}>
                     <button 
                         onClick={() => setDropdownOpen(!isDropdownOpen)}
                         className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`}
                     >
-                        <span className={`font-medium ${darkMode ? '  text-emerald-300' : 'text-emerald-500'}`}>
-                        {profile.name}
+                        <span className={`font-medium ${darkMode ? 'text-emerald-300' : 'text-emerald-500'}`}>
+                            {/* CORREÇÃO 3: Acesso seguro com 'user?.name' */}
+                            {user?.name || 'Usuário'}
                         </span>
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
@@ -53,7 +52,7 @@ export default function Head() {
                                 <Link to="/perfil" className={`block w-full text-left px-4 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'}`} onClick={( ) => setDropdownOpen(false)}>
                                     Perfil
                                 </Link>
-                                <Link to="/livros/add" className={`block w-full text-left px-4 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'}`} onClick={( ) => setDropdownOpen(false)}>
+                                <Link to="/livros/add" className={`block w-full text-left px-4 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'}`} onClick={() => setDropdownOpen(false)}>
                                     Adicionar Livro
                                 </Link>
                                 <div className={`border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}></div>
@@ -66,11 +65,11 @@ export default function Head() {
                                 </button>
                             </div>
                         </div>
-                     )}
+                      )}
                 </div>
             );
         } else {
-            // Lógica para usuário deslogado (continua a mesma)
+            // Usuário está DESLOGADO
             return (
                 <div className='flex gap-4'>
                     <Link to="/login" className={`rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'bg-gray-700 text-emerald-300 border-emerald-500 border' : 'bg-white text-emerald-500'}`}>

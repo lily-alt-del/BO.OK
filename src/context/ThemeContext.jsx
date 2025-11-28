@@ -1,16 +1,12 @@
-import React, { createContext, useState, useContext } from 'react';
+// src/context/ThemeContext.js (Versão Final e Corrigida)
 
-// 1. Criação do Contexto
-const ThemeContext = createContext();
+import React, { createContext, useState, useContext, useMemo } from 'react';
 
-// Hook customizado para facilitar o uso do contexto
-export const useTheme = () => {
-  return useContext(ThemeContext);
-};
+// 1. Cria o Contexto
+const ThemeContext = createContext(null);
 
-// 2. Criação do Provedor do Contexto
-export const ThemeProvider = ({ children }) => {
-  // O estado do tema é centralizado aqui
+// 2. Cria o Provedor do Contexto (o componente que gerencia o estado)
+export function ThemeProvider({ children }) {
   const [darkMode, setDarkMode] = useState(false);
 
   // Função para alternar o tema
@@ -18,18 +14,33 @@ export const ThemeProvider = ({ children }) => {
     setDarkMode(prevMode => !prevMode);
   };
 
-  // O valor que será fornecido para os componentes consumidores
-  const value = {
-    darkMode,
-    toggleDarkMode,
-  };
+  // 3. Otimização com useMemo:
+  // Isso garante que o objeto 'value' só seja recriado se 'darkMode' mudar.
+  // É uma boa prática para evitar re-renderizações desnecessárias nos componentes filhos.
+  const value = useMemo(
+    () => ({
+      darkMode,
+      toggleDarkMode,
+    }),
+    [darkMode]
+  );
 
   return (
     <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );
-};
+}
 
-// Exportamos o provedor e o hook para uso nos componentes
-export default ThemeContext;
+// 4. Cria um Hook customizado para facilitar o uso do contexto
+// Esta é a única forma que os outros componentes usarão para acessar o tema.
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  
+  // Garante que o hook só seja usado dentro de um ThemeProvider
+  if (!context) {
+    throw new Error('useTheme deve ser usado dentro de um ThemeProvider');
+  }
+  
+  return context;
+}

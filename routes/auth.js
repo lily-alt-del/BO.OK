@@ -1,42 +1,78 @@
+// Em routes/auth.js (Versão Final e Corrigida)
+
 const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer'); 
-const authMiddleware = require('../middleware/auth'); // E do nosso middleware de autenticação
+const authMiddleware = require('../middleware/auth');
 
-// Caminho para o nosso "banco de dados" de usuários
 const dbPath = path.join(__dirname, '..', 'users.json');
 
-// Funções para ler e escrever no arquivo JSON
+// Função para ler o banco de dados
 const readDB = () => {
-  try {
-    // Tenta ler o arquivo
-    const data = fs.readFileSync(dbPath, 'utf-8');
-    return JSON.parse(data);
-  } catch (error) {
-    // Se a leitura falhar (ex: arquivo não existe), 
-    // retorna uma estrutura de banco de dados vazia em vez de quebrar.
-    console.log("Aviso: Não foi possível ler 'users.json'. Retornando DB vazio. Erro:", error.code);
-    return { users: [], nextId: 1 };
-  }
-};
+    try { return JSON.parse(fs.readFileSync(dbPath, 'utf-8')); }
+    catch (e) { return { users: [], nextId: 1 }; }
+  };
+  
+  module.exports = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return res.status(401).json({ message: 'Token não enviado' });
+  
+    const parts = authHeader.split(' ');
+    if (parts.length !== 2 || parts[0] !== 'Bearer') return res.status(401).json({ message: 'Formato de token inválido' });
+  
+    const token = parts[1];
+    // formato esperado: fake-token-for-user-<id>
+    const match = token.match(/^fake-token-for-user-(\d+)$/);
+    if (!match) return res.status(401).json({ message: 'Token inválido' });
+  
+    const userId = parseInt(match[1], 10);
+    const db = readDB();
+    const user = db.users.find(u => u.id === userId);
+    if (!user) return res.status(401).json({ message: 'Usuário não encontrado para esse token' });
+  
+    // proteja dados sensíveis: remova senha antes de anexar
+    const safeUser = { ...user };
+    delete safeUser.password;
+  
+    req.user = safeUser;
+    next();
+  };
+// ===========================================================
+//      A CORREÇÃO CRÍTICA ESTÁ AQUI
+// ===========================================================
+/**
+ * Função para escrever os dados de volta no arquivo JSON.
+ * @param {object} db - O objeto de banco de dados a ser salvo.
+ */
+const writeDB = (db) => {
+    const tmpPath = dbPath + '.tmp';
+    try {
+      fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf-8');
+      fs.renameSync(tmpPath, dbPath); // operação atômica na maioria dos sistemas
+    } catch (error) {
+      console.error("ERRO CRÍTICO: Falha ao escrever em 'users.json'.", error);
+      // tenta remover tmp se existir
+      try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch(e) {}
+      throw error;
+    }
+  };
+// ===========================================================
 
+
+// Configuração do Multer para imagens de perfil (já estava bom)
 const profileImageStorage = multer.diskStorage({
-    destination: function (req, file, cb) {
-      // Salva na mesma pasta de uploads
-      cb(null, path.join(__dirname, '..', 'public', 'uploads'));
-    },
-    filename: function (req, file, cb) {
-      // Cria um nome de arquivo único para evitar conflitos
+    destination: (req, file, cb) => cb(null, path.join(__dirname, '..', 'public', 'uploads')),
+    filename: (req, file, cb) => {
       const uniqueSuffix = `user-${req.user.id}-${Date.now()}`;
       cb(null, uniqueSuffix + path.extname(file.originalname));
     }
-  });
-  const uploadProfileImage = multer({ storage: profileImageStorage });
+});
+const uploadProfileImage = multer({ storage: profileImageStorage });
 
 
-// ROTA DE CADASTRO: POST /api/register
+// ROTA DE CADASTRO
 router.post('/register', (req, res) => {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -46,20 +82,20 @@ router.post('/register', (req, res) => {
     if (db.users.some(u => u.email === email)) {
         return res.status(409).json({ message: "Este email já está em uso." });
     }
-    const newUser = { id: db.nextId, name, email, password };
+    const newUser = { id: db.nextId, name, email, password, bio: '', apfs: '', avatarUrl: null, coverUrl: null };
     db.users.push(newUser);
     db.nextId++;
-    writeDB(db);
+    writeDB(db); // ✅ Agora esta função existe!
+    
     const token = `fake-token-for-user-${newUser.id}`;
-    res.status(200).json({ 
-    message: "Login bem-sucedido!", 
-    token: token, 
-    user: { id: user.id, name: user.name, email: user.email } 
+    res.status(201).json({ 
+        message: "...", 
+        token: token, 
+        user: { id, name, email }
+    });
 });
 
-});
-
-// ROTA DE LOGIN: POST /api/login
+// ROTA DE LOGIN
 router.post('/login', (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -71,21 +107,17 @@ router.post('/login', (req, res) => {
         return res.status(401).json({ message: "Email ou senha inválidos." });
     }
     const token = `fake-token-for-user-${user.id}`;
-    res.status(200).json({ message: "Login bem-sucedido!", token, user: { id: user.id, name: user.name, email: user.email } });
+    res.status(200).json({ message: "Login bem-sucedido!", token });
 });
 
-// ROTA DE PERFIL: GET /api/profile
-router.get('/profile', (req, res) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ message: "Token não fornecido." });
-    const db = readDB();
-    const userId = parseInt(token.split('-').pop());
-    const user = db.users.find(u => u.id === userId);
-    if (!user) return res.status(404).json({ message: "Usuário do token não encontrado." });
-    res.status(200).json({ id: user.id, name: user.name, email: user.email });
+// ROTA DE PERFIL (GET)
+router.get('/profile', authMiddleware, (req, res) => {
+    // O authMiddleware já encontrou o usuário e o anexou a req.user
+    // Apenas retornamos os dados do usuário.
+    res.status(200).json(req.user);
 });
 
+// ROTA DE ATUALIZAÇÃO DE PERFIL (PUT)
 router.put('/profile', authMiddleware, (req, res) => {
     try {
         const { name, bio, apfs } = req.body;
@@ -98,14 +130,12 @@ router.put('/profile', authMiddleware, (req, res) => {
             return res.status(404).json({ message: "Usuário não encontrado." });
         }
 
-        // Atualiza os dados do usuário
-        db.users[userIndex].name = name || db.users[userIndex].name;
-        db.users[userIndex].bio = bio || db.users[userIndex].bio;
-        db.users[userIndex].apfs = apfs || db.users[userIndex].apfs;
+        db.users[userIndex].name = name ?? db.users[userIndex].name;
+        db.users[userIndex].bio = bio ?? db.users[userIndex].bio;
+        db.users[userIndex].apfs = apfs ?? db.users[userIndex].apfs;
 
-        writeDB(db);
+        writeDB(db); // ✅ Agora esta função existe!
 
-        // Retorna o usuário atualizado
         res.status(200).json(db.users[userIndex]);
 
     } catch (error) {
@@ -114,43 +144,25 @@ router.put('/profile', authMiddleware, (req, res) => {
     }
 });
 
-// ===========================================================
-//      NOVAS ROTAS: UPLOAD DE IMAGEM DE PERFIL E CAPA
-// ===========================================================
+// ROTAS DE UPLOAD DE IMAGEM (já estavam boas)
 const handleImageUpload = (field) => (req, res) => {
     try {
-        if (!req.file) {
-            return res.status(400).json({ message: "Nenhum arquivo enviado." });
-        }
-
+        if (!req.file) return res.status(400).json({ message: "Nenhum arquivo enviado." });
         const userId = req.user.id;
         const imageUrl = `/uploads/${req.file.filename}`;
-
         const db = readDB();
         const userIndex = db.users.findIndex(u => u.id === userId);
-
-        if (userIndex === -1) {
-            return res.status(404).json({ message: "Usuário não encontrado." });
-        }
-
-        // Atualiza o campo da imagem correspondente
+        if (userIndex === -1) return res.status(404).json({ message: "Usuário não encontrado." });
         db.users[userIndex][field] = imageUrl;
-        writeDB(db);
-
+        writeDB(db); // ✅ Agora esta função existe!
         res.status(200).json(db.users[userIndex]);
-
     } catch (error) {
         console.error(`Erro ao fazer upload de ${field}:`, error);
         res.status(500).json({ message: `Erro interno ao fazer upload de ${field}.` });
     }
 };
 
-// Rota para a foto de perfil (avatar)
 router.post('/profile/avatar', authMiddleware, uploadProfileImage.single('avatar'), handleImageUpload('avatarUrl'));
-
-// Rota para a imagem de capa
 router.post('/profile/cover', authMiddleware, uploadProfileImage.single('cover'), handleImageUpload('coverUrl'));
 
-
-// Exporta o router para o app.js poder usá-lo
 module.exports = router;
