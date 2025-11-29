@@ -31,9 +31,8 @@ export default function EditarPerfil() {
                 apfs: user.apfs || ''
             });
         }
-        // ✅ Lista de dependências vazia!
-        // Isso faz com que o useEffect rode apenas na montagem inicial do componente.
-    }, []);
+
+    }, [user]);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });

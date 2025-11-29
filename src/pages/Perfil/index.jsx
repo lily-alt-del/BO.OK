@@ -1,5 +1,4 @@
-// src/pages/Perfil/index.jsx (Versão Final com Re-renderização Forçada)
-
+// src/pages/Perfil/index.jsx
 import React, { useState, useEffect } from 'react';
 import './Perfil.css';
 import logo from '../../assets/logo.png';
@@ -8,176 +7,242 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import Footer from '../../components/Footer';
+import axios from 'axios';
 
-// O componente TabContent continua o mesmo, pois já está correto.
+// Helper para normalizar campos variados vindos do backend
+const normalizeUser = (data = {}) => {
+  return {
+    id: data.id,
+    name: data.name ?? data.username ?? data.userName ?? '',
+    bio: data.bio ?? data.biography ?? '',
+    apfs: data.apfs ?? data.apf ?? '',
+    // avatar could be saved as avatar, avatarUrl or avatar_url
+    avatar: data.avatar || data.avatarUrl || data.avatar_url || null,
+    cover: data.cover || data.coverUrl || data.cover_url || null,
+    // keep original object for anything extra
+    raw: data
+  };
+};
+
+// TabContent (mantém sua lógica para Livros Adicionados + fallback para Reviews/Comentários)
 const TabContent = ({ type, darkMode }) => {
-    // ... (cole aqui o seu código completo e correto do TabContent)
-    const [livros, setLivros] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+  const [livros, setLivros] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-    useEffect(() => {
-        if (type !== "Livros Adicionados") {
-            setLivros([]);
-            return;
-        }
-        const fetchLivros = async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const token = localStorage.getItem('token'); 
-                if (!token) throw new Error("Você não está logado.");
-                const response = await fetch("http://localhost:4000/livros/meus-livros", {
-                    headers: { "Authorization": `Bearer ${token}` }
-                } );
-                if (!response.ok) throw new Error("Falha ao carregar os livros.");
-                const data = await response.json();
-                setLivros(data);
-            } catch (error) {
-                setError(error.message);
-            }
-            setLoading(false);
-        };
-        fetchLivros();
-    }, [type]);
+  useEffect(() => {
+    if (type !== 'Livros Adicionados') {
+      setLivros([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
-    const handleDelete = async (livroId) => {
-        if (!window.confirm("Tem certeza?")) return;
-        try {
-            const token = localStorage.getItem('token');
-            if (!token) throw new Error("Sessão expirou.");
-            const response = await fetch(`http://localhost:4000/livros/${livroId}`, {
-                method: 'DELETE',
-                headers: { 'Authorization': `Bearer ${token}` }
-            } );
-            if (!response.ok) throw new Error("Falha ao deletar.");
-            setLivros(livrosAtuais => livrosAtuais.filter(livro => livro.id !== livroId));
-        } catch (err) {
-            setError(err.message);
-        }
+    let isMounted = true;
+    const fetchLivros = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) throw new Error('Você não está logado.');
+        const res = await axios.get('http://localhost:4000/livros/meus-livros', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (isMounted) setLivros(res.data);
+      } catch (err) {
+        if (isMounted) setError(err.response?.data?.message || err.message || 'Erro ao carregar livros.');
+      } finally {
+        if (isMounted) setLoading(false);
+      }
     };
 
-    if (type === "Reviews" || type === "Comentários") {
-        return <div className="pt-8 text-center"><p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Você ainda não tem {type.toLowerCase()} adicionados...</p></div>;
-    }
+    fetchLivros();
+    return () => { isMounted = false; };
+  }, [type]);
 
-    if (type === "Livros Adicionados") {
-        if (loading) return <p className="pt-8 text-center">Carregando...</p>;
-        if (error) return <p className="pt-8 text-center text-red-500">Erro: {error}</p>;
-        return (
-            <div className="pt-8">
-                {livros.length === 0 ? (
-                    <div className="text-center">
-                        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Nenhum livro adicionado...</p>
-                        <Link to="/livros/add"><button className="mt-4 px-4 py-2 bg-emerald-500 text-white rounded hover:bg-emerald-600">Adicionar livro</button></Link>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                        {livros.map((livro) => {
-                            const imageUrlCompleta = livro.imagem_url ? `http://localhost:4000${livro.imagem_url}` : null;
-                            return (
-                                <div key={livro.id} className={`group relative ...`}>
-                                    {/* ... (seu JSX do card de livro ) ... */}
-                                </div>
-                            );
-                        })}
-                    </div>
-                )}
-            </div>
-        );
+  const handleDelete = async (livroId) => {
+    if (!window.confirm('Tem certeza?')) return;
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) throw new Error('Sessão expirada.');
+      await axios.delete(`http://localhost:4000/livros/${livroId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setLivros(prev => prev.filter(l => l.id !== livroId));
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Falha ao deletar.');
     }
-    return <p>Selecione uma aba.</p>;
+  };
+
+  if (type === 'Reviews' || type === 'Comentários') {
+    return (
+      <div className="pt-8 text-center">
+        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+          Você ainda não tem {type.toLowerCase()} adicionados...
+        </p>
+      </div>
+    );
+  }
+
+  if (type === 'Livros Adicionados') {
+    if (loading) return <p className="pt-8 text-center">Carregando...</p>;
+    if (error) return <p className="pt-8 text-center text-red-500">Erro: {error}</p>;
+    return (
+      <div className="pt-8">
+        {livros.length === 0 ? (
+          <div className="text-center">
+            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Nenhum livro adicionado...</p>
+            <Link to="/livros/add"><button className="mt-4 px-4 py-2 bg-emerald-500 text-white rounded hover:bg-emerald-600">Adicionar livro</button></Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            {livros.map((livro) => {
+              const imageUrlCompleta = livro.imagem_url ? `http://localhost:4000${livro.imagem_url}` : null;
+              return (
+                <div key={livro.id} className="group relative bg-white rounded-lg overflow-hidden shadow p-4">
+                  {imageUrlCompleta ? (
+                    <img src={imageUrlCompleta} alt={livro.titulo} className="w-full h-40 object-cover rounded" />
+                  ) : (
+                    <div className="w-full h-40 bg-gray-200 rounded mb-2" />
+                  )}
+                  <h3 className="font-semibold mt-2">{livro.titulo}</h3>
+                  <p className="text-sm opacity-75">{livro.autor}</p>
+                  <div className="flex justify-between mt-3">
+                    <button onClick={() => handleDelete(livro.id)} className="text-sm text-red-500">Remover</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return <p>Selecione uma aba.</p>;
 };
 
 
-// =============================================
-//  PÁGINA COMPLETA DO PERFIL (COM A CORREÇÃO FINAL)
-// =============================================
 export default function Perfil() {
-    const { darkMode } = useTheme();
-    const { logout, user } = useAuth();
-    const [activeTab, setActiveTab] = useState('Livros Adicionados');
+  const { darkMode } = useTheme();
+  const { logout, user } = useAuth(); // user do contexto
+  const [activeTab, setActiveTab] = useState('Livros Adicionados');
+  const [profile, setProfile] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileError, setProfileError] = useState(null);
 
-    // ===========================================================
-    //      A CORREÇÃO FINAL ESTÁ AQUI
-    // ===========================================================
-    // 1. Criamos um estado "dummy" que serve apenas para forçar a re-renderização.
-    const [renderKey, setRenderKey] = useState(0);
+  // forçar re-fetch quando o contexto 'user' muda (por exemplo após refreshUser())
+  useEffect(() => {
+    const fetchProfile = async () => {
+      setLoadingProfile(true);
+      setProfileError(null);
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) throw new Error('Usuário não autenticado.');
 
-    // 2. Usamos um useEffect para "ouvir" as mudanças no objeto 'user' do contexto.
-    useEffect(() => {
-        // 3. Toda vez que o 'user' mudar, nós atualizamos nosso estado dummy.
-        // Isso dispara um "choque" no componente, forçando-o a re-renderizar.
-        console.log("PERFIL: Detectei uma mudança no usuário do contexto. Forçando re-renderização.");
-        setRenderKey(prevKey => prevKey + 1);
-    }, [user]); // A dependência é o objeto 'user'.
-    // ===========================================================
+        const res = await axios.get('http://localhost:4000/api/profile', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setProfile(normalizeUser(res.data));
+      } catch (err) {
+        // se o contexto tem algum dado mínimo (name), use ele como fallback
+        if (user) setProfile(normalizeUser(user));
+        else setProfile(null);
 
-
-    const handleTabClick = (tabName) => setActiveTab(tabName);
-
-    const getTabClasses = (tabName) => {
-        const base = `cursor-pointer transition-all duration-300 ease-in-out pb-2 border-b-4`;
-        const active = `font-bold border-emerald-500 text-emerald-500`;
-        const inactive = `font-semibold border-transparent ${darkMode ? 'text-gray-400 hover:border-gray-500' : 'text-gray-400 hover:border-gray-500'}`;
-        return `${base} ${activeTab === tabName ? active : inactive}`;
+        setProfileError(err.response?.data?.message || err.message || 'Não foi possível carregar o perfil.');
+      } finally {
+        setLoadingProfile(false);
+      }
     };
 
-    const avatarUrl = user?.avatarUrl ? `http://localhost:4000${user.avatarUrl}` : null;
-    const coverUrl = user?.coverUrl ? `http://localhost:4000${user.coverUrl}` : null;
+    fetchProfile();
+    // re-executa sempre que o objeto user do contexto mudar
+  }, [user]);
 
-    return (
-        <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-800'}`} key={renderKey}> {/* Opcional: usar a key aqui também */}
-            <header className={`pl-50 pr-50 p-6 justify-between items-center gap-20 flex ${darkMode ? 'bg-gray-800 border-b border-gray-700' : 'bg-emerald-500 border-b border-white'}`}>
-                <Link to="/"><img src={darkMode ? logodark : logo} alt="logo" className="w-20" /></Link>
-                <button onClick={logout} className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`} title="Sair da conta">Sair</button>
-            </header>
+  // controlar tabs
+  const handleTabClick = (tabName) => setActiveTab(tabName);
 
-            <section 
-                className={`h-48 bg-cover bg-center border-t-2 border-b-2 ${!coverUrl && (darkMode ? 'capadark' : 'capa'  )}`} 
-                style={{ backgroundImage: coverUrl ? `url(${coverUrl})` : 'none' }}
-            ></section>
+  const getTabClasses = (tabName) => {
+    const base = `cursor-pointer transition-all duration-300 ease-in-out pb-2 border-b-4`;
+    const active = `font-bold border-emerald-500 text-emerald-500`;
+    const inactive = `font-semibold border-transparent ${darkMode ? 'text-gray-400 hover:border-gray-500' : 'text-gray-400 hover:border-gray-500'}`;
+    return `${base} ${activeTab === tabName ? active : inactive}`;
+  };
 
-            <div className={`flex justify-between ${darkMode ? 'bg-gray-800' : 'bg-emerald-500'}`}>
-                <div 
-                    className={`ml-20 -mt-16 w-32 h-32 rounded-full border-4 bg-cover bg-center ${darkMode ? 'border-emerald-500 bg-gray-700' : 'border-white bg-emerald-300'}`}
-                    style={{ backgroundImage: avatarUrl ? `url(${avatarUrl})` : 'none' }}
-                ></div>
-                <div>
-                    <Link to="/perfil/editar">
-                        <button className={`mt-5 mr-20 px-4 py-2 rounded font-semibold border-2 ${darkMode ? 'bg-emerald-500 text-white' : 'bg-emerald-500 text-white border-white'}`}>Editar Perfil</button>
-                    </Link>
-                </div>
-            </div>
+  // resolve a URL da imagem cobrindo vários nomes: avatar / avatarUrl / avatar_url
+  const resolveImageUrl = (maybe) => {
+    if (!maybe) return null;
+    // se já contém http, retorna direto
+    if (maybe.startsWith('http')) return maybe;
+    // se começou com /uploads, prefixa com host
+    if (maybe.startsWith('/')) return `http://localhost:4000${maybe}`;
+    return `http://localhost:4000/${maybe}`;
+  };
 
-            <div className={`flex justify-between ${darkMode ? 'bg-gray-800 border-b-2 border-b-gray-700' : 'bg-emerald-500'}`}>
-                <div>
-                    <h1 className={`text-3xl font-bold mt-5 ml-20 ${darkMode ? 'text-emerald-500' : 'text-white'}`}>
-                        {user?.name || "Nome do Usuário"}
-                    </h1>
-                    <p className={`mt-5 mb-5 ml-20 ${darkMode ? 'text-emerald-700' : 'text-emerald-100'}`}>
-                        {user?.apfs || "APFs"} // Ingressou em 2025
-                    </p>
-                </div>
-                <div>
-                    <p className={`mr-20 mt-5 p-5 rounded-xl ${darkMode ? 'bg-gray-800 text-emerald-700' : 'bg-emerald-400 text-emerald-100'}`}>
-                        {user?.bio || "Bio do usuário..."}
-                    </p>
-                </div>
-            </div>
+  const avatarUrl = resolveImageUrl(profile?.avatar ?? profile?.raw?.avatar ?? profile?.raw?.avatarUrl ?? profile?.raw?.avatar_url ?? null);
+  const coverUrl = resolveImageUrl(profile?.cover ?? profile?.raw?.cover ?? profile?.raw?.coverUrl ?? profile?.raw?.cover_url ?? null);
 
-            <div>
-                <div className={`flex justify-around text-2xl font-semibold pt-10 ${darkMode ? 'text-emerald-500' : 'text-gray-400'}`}>
-                    <h1 className={getTabClasses('Reviews')} onClick={() => handleTabClick('Reviews')}>Reviews</h1>
-                    <h1 className={getTabClasses('Comentários')} onClick={() => handleTabClick('Comentários')}>Comentários</h1>
-                    <h1 className={getTabClasses('Livros Adicionados')} onClick={() => handleTabClick('Livros Adicionados')}>Livros Adicionados</h1>
-                </div>
-                <hr className={`ml-20 mr-20 ${darkMode ? 'border-gray-700' : 'border-gray-300'}`} />
-                <div className="px-20 pb-10">
-                    <TabContent type={activeTab} darkMode={darkMode} />
-                </div>
-            </div>
-            <Footer />
+  // ingresso: se backend não fornecer, exibe ano atual
+  const ingresso = profile?.raw?.ingresso || new Date().getFullYear();
+
+  if (loadingProfile) {
+    return <div className="min-h-screen flex items-center justify-center"><p>Carregando perfil...</p></div>;
+  }
+
+  return (
+    <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-800'}`}>
+      <header className={`pl-50 pr-50 p-6 justify-between items-center gap-20 flex ${darkMode ? 'bg-gray-800 border-b border-gray-700' : 'bg-emerald-500 border-b border-white'}`}>
+        <Link to="/"><img src={darkMode ? logodark : logo} alt="logo" className="w-20" /></Link>
+        <button onClick={logout} className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`} title="Sair da conta">Sair</button>
+      </header>
+
+      <section
+        className={`h-48 bg-cover bg-center border-t-2 border-b-2 ${!coverUrl && (darkMode ? 'capadark' : 'capa')}`}
+        style={{ backgroundImage: coverUrl ? `url(${coverUrl})` : 'none' }}
+      ></section>
+
+      <div className={`flex justify-between ${darkMode ? 'bg-gray-800' : 'bg-emerald-500'}`}>
+        <div
+          className={`ml-20 -mt-16 w-32 h-32 rounded-full border-4 bg-cover bg-center ${darkMode ? 'border-emerald-500 bg-gray-700' : 'border-white bg-emerald-300'}`}
+          style={{ backgroundImage: avatarUrl ? `url(${avatarUrl})` : 'none' }}
+        ></div>
+        <div>
+          <Link to="/perfil/editar">
+            <button className={`mt-5 mr-20 px-4 py-2 rounded font-semibold border-2 ${darkMode ? 'bg-emerald-500 text-white' : 'bg-emerald-500 text-white border-white'}`}>Editar Perfil</button>
+          </Link>
         </div>
-    );
+      </div>
+
+      <div className={`flex justify-between ${darkMode ? 'bg-gray-800 border-b-2 border-b-gray-700' : 'bg-emerald-500'}`}>
+        <div>
+          <h1 className={`text-3xl font-bold mt-5 ml-20 ${darkMode ? 'text-emerald-500' : 'text-white'}`}>
+            {profile?.name || 'Nome do Usuário'}
+          </h1>
+          <p className={`mt-5 mb-5 ml-20 ${darkMode ? 'text-emerald-700' : 'text-emerald-100'}`}>
+            {profile?.apfs || 'APFs'} {/* Ingressou em {ingresso} */}
+            <span className="ml-2 text-sm opacity-80">• Ingressou em {ingresso}</span>
+          </p>
+        </div>
+        <div>
+          <p className={`mr-20 mt-5 p-5 rounded-xl ${darkMode ? 'bg-gray-800 text-emerald-700' : 'bg-emerald-400 text-emerald-100'}`}>
+            {profile?.bio || 'Bio do usuário...'}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <div className={`flex justify-around text-2xl font-semibold pt-10 ${darkMode ? 'text-emerald-500' : 'text-gray-400'}`}>
+          <h1 className={getTabClasses('Reviews')} onClick={() => handleTabClick('Reviews')}>Reviews</h1>
+          <h1 className={getTabClasses('Comentários')} onClick={() => handleTabClick('Comentários')}>Comentários</h1>
+          <h1 className={getTabClasses('Livros Adicionados')} onClick={() => handleTabClick('Livros Adicionados')}>Livros Adicionados</h1>
+        </div>
+        <hr className={`ml-20 mr-20 ${darkMode ? 'border-gray-700' : 'border-gray-300'}`} />
+        <div className="px-20 pb-10">
+          <TabContent type={activeTab} darkMode={darkMode} />
+        </div>
+      </div>
+
+      <Footer />
+    </div>
+  );
 }
