@@ -10,11 +10,12 @@ import Cadastro from './pages/Cadastro/index.jsx';
 import Perfil from './pages/Perfil/index.jsx';
 import EditarPerfil from './pages/EditarPerfil/EditarPerfil.jsx';
 import AddBookPage from './pages/AddBook/AddBookPage.jsx';
+import Livro from './pages/Livro/index.jsx';
 
 // Componente de Layout Simples
 function Layout({ children }) {
   const { darkMode } = useTheme();
-  return <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-800'}`}>{children}</div>;
+  return <div className={`min-h-screen ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>{children}</div>;
 }
 
 // Componentes de Proteção de Rota
@@ -38,6 +39,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/livro" element={<Livro />}/>
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/cadastro" element={<PublicRoute><Cadastro /></PublicRoute>} />
         <Route path="/perfil" element={<ProtectedRoute><Perfil/></ProtectedRoute>} />
