@@ -1,64 +1,57 @@
 // middleware/auth.js
+const jwt = require('jsonwebtoken');
 
-const fs = require('fs');
-const path = require('path');
-
-// Caminho para o nosso "banco de dados" de usuários
-const dbPath = path.join(__dirname, '..', 'users.json');
-
-const readDB = () => {
-  try {
-    const data = fs.readFileSync(dbPath, 'utf-8');
-    return JSON.parse(data);
-  } catch (error) {
-    return { users: [] };
-  }
-};
-
-/**
- * Middleware de autenticação.
- * Verifica o token JWT (neste caso, nosso token falso) e anexa o usuário ao objeto req.
- */
 const authMiddleware = (req, res, next) => {
+  console.log('🔐 Middleware de autenticação chamado para:', req.url);
+  
   // 1. Pega o cabeçalho de autorização
   const authHeader = req.headers['authorization'];
+  console.log('📨 Authorization header:', authHeader);
   
   // 2. Extrai o token (formato: "Bearer TOKEN")
   const token = authHeader && authHeader.split(' ')[1];
 
   // 3. Se não houver token, bloqueia a requisição
   if (!token) {
-    return res.status(401).json({ message: "Acesso negado. Nenhum token fornecido." });
+    console.log('❌ Nenhum token fornecido');
+    return res.status(401).json({ 
+      success: false,
+      message: "Acesso negado. Nenhum token fornecido." 
+    });
   }
 
+  console.log('✅ Token recebido:', token.substring(0, 20) + '...');
+
   try {
-    // 4. "Decodifica" nosso token falso para encontrar o ID do usuário
-    // Ex: "fake-token-for-user-123" -> 123
-    const userId = parseInt(token.split('-').pop());
-    if (isNaN(userId)) {
-      throw new Error('Token inválido');
-    }
-
-    // 5. Busca o usuário no nosso "banco de dados"
-    const db = readDB();
-    const user = db.users.find(u => u.id === userId);
-
-    if (!user) {
-      return res.status(404).json({ message: "Usuário do token não encontrado." });
-    }
-
-    // 6. ✅ Anexa o usuário ao objeto 'req' para que as rotas possam usá-lo
+    // 4. Verifica o token JWT
+    const secret = process.env.JWT_SECRET || 'seu-segredo-super-secreto-aqui';
+    console.log('🔑 Usando segredo:', secret.substring(0, 10) + '...');
+    
+    const decoded = jwt.verify(token, secret);
+    console.log('✅ Token válido para usuário:', decoded.email);
+    
+    // 5. Anexa o usuário ao objeto 'req'
     req.user = {
-      id: user.id,
-      name: user.name,
-      email: user.email
+      id: decoded.id,
+      name: decoded.name,
+      email: decoded.email
     };
 
-    // 7. Chama a próxima função na cadeia (a nossa rota principal)
+    // 6. Chama a próxima função
     next();
 
   } catch (error) {
-    res.status(400).json({ message: "Token inválido." });
+    console.log('❌ Erro ao verificar token:', error.message);
+    
+    let message = "Token inválido.";
+    if (error.name === 'TokenExpiredError') {
+      message = "Token expirado.";
+    }
+    
+    res.status(401).json({ 
+      success: false,
+      message 
+    });
   }
 };
 

@@ -108,7 +108,7 @@ function AddBookPage() {
                 name="imagem" 
                 accept="image/png, image/jpeg, image/webp"
                 onChange={handleImagemChange} 
-                className={`w-full text-sm rounded-lg border cursor-pointer ${darkMode ? 'text-gray-400 bg-gray-700 border-gray-600 placeholder-gray-400' : 'text-gray-900 bg-gray-50 border-gray-300'}
+                className={`text-sm rounded-lg border cursor-pointer ${darkMode ? 'text-gray-400 bg-gray-700 border-gray-600 placeholder-gray-400' : 'text-gray-900 bg-gray-50 border-gray-300'}
                             file:mr-4 file:py-2 file:px-4 file:rounded-l-lg file:border-0 file:font-semibold
                             ${darkMode ? 'file:bg-emerald-800 file:text-emerald-200 hover:file:bg-emerald-700' : 'file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100'}`}
               />
@@ -122,7 +122,7 @@ function AddBookPage() {
               //      MELHORIA: Adicionado 'min="1"' aos campos numéricos
               // =================================================================
               { label: 'Nº de Páginas', name: 'paginas', type: 'number', min: 1 },
-              { label: 'Ano de Lançamento', name: 'ano_lancamento', type: 'number', min: 1 },
+              { label: 'Ano de Lançamento', name: 'ano_lancamento', type: 'number', min: 1 , placeholder: 'ano de lançamento da edição' },
               // =================================================================
               { label: 'País', name: 'Pais', type: 'text' },
               { label: 'Língua Materna', name: 'lingua_matris', type: 'text' },

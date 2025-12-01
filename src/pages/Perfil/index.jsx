@@ -101,7 +101,7 @@ const TabContent = ({ type, darkMode }) => {
               return (
                 <div key={livro.id} className="group relative bg-white rounded-lg overflow-hidden shadow p-4">
                   {imageUrlCompleta ? (
-                    <img src={imageUrlCompleta} alt={livro.titulo} className="w-full h-40 object-cover rounded" />
+                    <img src={imageUrlCompleta} alt={livro.titulo} className="w-3xl h-40 object-cover border border-emerald-700 rounded-2xl" />
                   ) : (
                     <div className="w-full h-40 bg-gray-200 rounded mb-2" />
                   )}
@@ -133,6 +133,9 @@ export default function Perfil() {
 
   // forçar re-fetch quando o contexto 'user' muda (por exemplo após refreshUser())
   useEffect(() => {
+    console.log('🔄 Iniciando fetch do perfil...');
+  console.log('🔑 Token no localStorage:', localStorage.getItem('token'));
+  
     const fetchProfile = async () => {
       setLoadingProfile(true);
       setProfileError(null);

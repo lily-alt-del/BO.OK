@@ -14,13 +14,13 @@
     },
     {
       "id": 3,
-      "name": "are",
+      "name": "ar1",
       "email": "are@gmail.com",
       "password": "098765",
-      "bio": "lasanha",
+      "bio": "\"Aquele que tem um porquê para viver, pode enfrentar todos os 'comos'\"",
       "apfs": "o/ele/o",
       "avatarUrl": "/uploads/user-3-1764362938010.jpg",
-      "coverUrl": "/uploads/user-3-1764362938023.jpg"
+      "coverUrl": "/uploads/3-cover.jpg"
     }
   ],
   "nextId": 4
