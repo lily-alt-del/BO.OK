@@ -99,6 +99,7 @@ const TabContent = ({ type, darkMode }) => {
             {livros.map((livro) => {
               const imageUrlCompleta = livro.imagem_url ? `http://localhost:4000${livro.imagem_url}` : null;
               return (
+                <Link key={livro.id} to={`/livro/${livro.id}`}>
                 <div key={livro.id} className="group relative bg-white rounded-lg overflow-hidden shadow p-4">
                   {imageUrlCompleta ? (
                     <img src={imageUrlCompleta} alt={livro.titulo} className="w-3xl h-40 object-cover border border-emerald-700 rounded-2xl" />
@@ -111,6 +112,7 @@ const TabContent = ({ type, darkMode }) => {
                     <button onClick={() => handleDelete(livro.id)} className="text-sm text-red-500">Remover</button>
                   </div>
                 </div>
+              </Link>
               );
             })}
           </div>

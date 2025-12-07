@@ -1,3 +1,4 @@
+// app.js - APENAS ADICIONE ESTAS LINHAS
 console.log("==========================================================");
 console.log("DIAGNÓSTICO DE CAMINHO DO PROCESSO NODE.JS");
 console.log("O Node.js está rodando a partir de:", process.cwd());
@@ -32,8 +33,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// 3. SERVE UPLOADS PRIMEIRO (Importante!)
-// A rota /uploads/arquivo.jpg funciona sem conflitarem.
+// 3. SERVE UPLOADS PRIMEIRO
 app.use('/uploads', express.static(path.join(__dirname, 'public', 'uploads')));
 
 // 4. Depois, servir o resto da pasta 'public'
@@ -58,16 +58,30 @@ app.get('/', (req, res) => {
 db.authenticate()
   .then(() => {
     console.log("Conexão com o banco de dados bem-sucedida!");
+    
+    // Importar modelos para sincronização
+    const Livros = require('./models/livros');
+    const Avaliacoes = require('./models/avaliacao');
+    const Comentarios = require('./models/comentarios');
+    
     return db.sync({ alter: true });
   })
   .then(() => {
-    console.log("Banco de dados sincronizado com sucesso!");
+    console.log("✅ Banco de dados sincronizado com sucesso!");
+    console.log("   📚 Tabelas disponíveis:");
+    console.log("   - Livros");
+    console.log("   - Avaliacoes");
+    console.log("   - Comentarios");
+    
     app.listen(PORT, () => {
-        console.log(`Servidor backend rodando em http://localhost:${PORT}`);
+        console.log(`🚀 Servidor backend rodando em http://localhost:${PORT}`);
+        console.log(`📖 Rotas de livros: http://localhost:${PORT}/livros`);
+        console.log(`🔐 Rotas de auth: http://localhost:${PORT}/api`);
     });
   })
   .catch(err => {
-    console.error("ERRO FATAL:", err);
+    console.error("❌ ERRO FATAL:", err);
+    console.error("Detalhes:", err.message);
   });
 
 module.exports = app;

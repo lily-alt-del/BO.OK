@@ -1,83 +1,616 @@
+import { useState, useEffect, useRef } from 'react';
 import './Livro.css';
-import { Link } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/logo.png';
 import logodark from '../../assets/logodark.png';
 import Footer from '../../components/Footer';
-import livro1 from '../../assets/livro1.png';
+import axios from 'axios';
 
 export default function Livro() {
     const { darkMode } = useTheme();
+    const { user } = useAuth();
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const comentarioRef = useRef(null);
+    
+    const [livro, setLivro] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    
+    // Estados para avaliação
+    const [avaliacaoUsuario, setAvaliacaoUsuario] = useState(0);
+    const [avaliacaoMedia, setAvaliacaoMedia] = useState(0);
+    const [totalAvaliacoes, setTotalAvaliacoes] = useState(0);
+    const [hoverEstrela, setHoverEstrela] = useState(0);
+    const [isOwner, setIsOwner] = useState(false);
+    const [salvandoAvaliacao, setSalvandoAvaliacao] = useState(false);
+    const [carregandoAvaliacoes, setCarregandoAvaliacoes] = useState(false);
+    
+    // Estados para comentários
+    const [comentarios, setComentarios] = useState([]);
+    const [novoComentario, setNovoComentario] = useState('');
+    const [carregandoComentarios, setCarregandoComentarios] = useState(false);
+    const [enviandoComentario, setEnviandoComentario] = useState(false);
+    const [erroComentario, setErroComentario] = useState('');
+
+    // Função para buscar todos os dados do livro
+    useEffect(() => {
+        const fetchDadosLivro = async () => {
+            try {
+                setLoading(true);
+                setCarregandoAvaliacoes(true);
+                setCarregandoComentarios(true);
+                
+                const token = localStorage.getItem('token');
+                
+                if (!token) {
+                    navigate('/login');
+                    return;
+                }
+
+                const headers = { Authorization: `Bearer ${token}` };
+
+                // 1. Busca os dados do livro
+                const livroResponse = await axios.get(
+                    `http://localhost:4000/livros/${id}`,
+                    { headers }
+                );
+                
+                const livroData = livroResponse.data;
+                setLivro(livroData);
+                
+                // 2. Verifica se o usuário é o dono do livro (apenas para badge)
+                if (user && livroData.criadoPor && livroData.criadoPor.toString() === user.id.toString()) {
+                    setIsOwner(true);
+                } else {
+                    setIsOwner(false);
+                }
+
+                // 3. Busca a avaliação do usuário atual (QUALQUER USUÁRIO)
+                try {
+                    const avaliacaoResponse = await axios.get(
+                        `http://localhost:4000/livros/${id}/avaliacao`,
+                        { headers }
+                    );
+                    setAvaliacaoUsuario(avaliacaoResponse.data.avaliacao || 0);
+                } catch (avaliacaoError) {
+                    console.log('Usuário ainda não avaliou este livro');
+                    setAvaliacaoUsuario(0);
+                }
+
+                // 4. Busca a média das avaliações
+                try {
+                    const mediaResponse = await axios.get(
+                        `http://localhost:4000/livros/${id}/media-avaliacoes`,
+                        { headers }
+                    );
+                    setAvaliacaoMedia(mediaResponse.data.media || 0);
+                    setTotalAvaliacoes(mediaResponse.data.totalAvaliacoes || 0);
+                } catch (mediaError) {
+                    console.log('Erro ao buscar média:', mediaError.message);
+                    setAvaliacaoMedia(0);
+                    setTotalAvaliacoes(0);
+                }
+
+                // 5. Busca os comentários
+                try {
+                    const comentariosResponse = await axios.get(
+                        `http://localhost:4000/livros/${id}/comentarios`,
+                        { headers }
+                    );
+                    setComentarios(comentariosResponse.data);
+                } catch (comentariosError) {
+                    console.log('Erro ao buscar comentários:', comentariosError.message);
+                    setComentarios([]);
+                }
+                
+                setError(null);
+            } catch (err) {
+                console.error('Erro ao buscar dados do livro:', err);
+                setError(err.response?.data?.message || 'Erro ao carregar detalhes do livro. Tente novamente.');
+            } finally {
+                setLoading(false);
+                setCarregandoAvaliacoes(false);
+                setCarregandoComentarios(false);
+            }
+        };
+
+        if (id && user) {
+            fetchDadosLivro();
+        } else if (id && !user) {
+            navigate('/login');
+        }
+    }, [id, navigate, user]);
+
+    // Função para salvar avaliação (TODOS OS USUÁRIOS PODEM)
+    const salvarAvaliacao = async (estrelas) => {
+        if (salvandoAvaliacao) return;
+        
+        try {
+            setSalvandoAvaliacao(true);
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            // Salva a avaliação
+            const response = await axios.post(
+                `http://localhost:4000/livros/${id}/avaliacao`,
+                { estrelas },
+                { headers }
+            );
+            
+            setAvaliacaoUsuario(estrelas);
+            
+            // Atualiza a média
+            try {
+                const mediaResponse = await axios.get(
+                    `http://localhost:4000/livros/${id}/media-avaliacoes`,
+                    { headers }
+                );
+                setAvaliacaoMedia(mediaResponse.data.media || 0);
+                setTotalAvaliacoes(mediaResponse.data.totalAvaliacoes || 0);
+            } catch (mediaError) {
+                console.log('Erro ao atualizar média');
+            }
+            
+            alert(response.data.message || 'Avaliação salva com sucesso!');
+        } catch (err) {
+            console.error('Erro ao salvar avaliação:', err);
+            alert(err.response?.data?.message || 'Erro ao salvar avaliação.');
+        } finally {
+            setSalvandoAvaliacao(false);
+        }
+    };
+
+    // Função para adicionar comentário
+    const adicionarComentario = async () => {
+        if (!novoComentario.trim() || enviandoComentario) return;
+        
+        try {
+            setEnviandoComentario(true);
+            setErroComentario('');
+            
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            const response = await axios.post(
+                `http://localhost:4000/livros/${id}/comentarios`,
+                { texto: novoComentario },
+                { headers }
+            );
+            
+            // Adiciona o novo comentário no início da lista
+            setComentarios(prev => [response.data.comentario, ...prev]);
+            setNovoComentario('');
+            
+            // Foca novamente no textarea
+            if (comentarioRef.current) {
+                comentarioRef.current.focus();
+            }
+            
+            alert('Comentário adicionado com sucesso!');
+        } catch (err) {
+            console.error('Erro ao enviar comentário:', err);
+            setErroComentario(err.response?.data?.message || 'Erro ao enviar comentário.');
+        } finally {
+            setEnviandoComentario(false);
+        }
+    };
+
+    // Função para excluir comentário
+    const excluirComentario = async (comentarioId) => {
+        if (!window.confirm('Tem certeza que deseja excluir este comentário?')) return;
+        
+        try {
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            await axios.delete(
+                `http://localhost:4000/livros/comentarios/${comentarioId}`,
+                { headers }
+            );
+            
+            // Remove o comentário da lista
+            setComentarios(prev => prev.filter(c => c.id !== comentarioId));
+            alert('Comentário excluído com sucesso!');
+        } catch (err) {
+            console.error('Erro ao excluir comentário:', err);
+            alert(err.response?.data?.message || 'Erro ao excluir comentário.');
+        }
+    };
+
+    // Função para renderizar estrelas (INTERATIVAS PARA TODOS OS USUÁRIOS LOGADOS)
+    const renderEstrelas = (numeroEstrelas, interativo = false, tamanho = 'text-3xl') => {
+        // Para avaliação do usuário, sempre interativo se logado
+        const podeAvaliar = !!user; // Qualquer usuário logado pode avaliar
+        
+        return (
+            <div className={`flex ${tamanho} ${interativo && podeAvaliar ? 'cursor-pointer' : 'cursor-default'}`}>
+                {[1, 2, 3, 4, 5].map((estrela) => (
+                    <button
+                        key={estrela}
+                        type="button"
+                        disabled={!(interativo && podeAvaliar) || salvandoAvaliacao}
+                        className={`transition-colors duration-200 p-1 ${
+                            estrela <= (interativo ? hoverEstrela || avaliacaoUsuario : numeroEstrelas)
+                                ? 'text-yellow-400'
+                                : 'text-gray-300'
+                        } ${interativo && podeAvaliar && !salvandoAvaliacao ? 'hover:text-yellow-300 hover:scale-110' : ''}
+                        ${salvandoAvaliacao ? 'opacity-50 cursor-wait' : ''}
+                        ${!podeAvaliar ? 'cursor-default' : ''}`}
+                        onClick={() => interativo && podeAvaliar && salvarAvaliacao(estrela)}
+                        onMouseEnter={() => interativo && podeAvaliar && setHoverEstrela(estrela)}
+                        onMouseLeave={() => interativo && podeAvaliar && setHoverEstrela(0)}
+                        title={interativo && podeAvaliar ? 
+                            `Dar ${estrela} estrela${estrela > 1 ? 's' : ''}` : 
+                            'Faça login para avaliar'}
+                    >
+                        {estrela <= (interativo ? hoverEstrela || avaliacaoUsuario : numeroEstrelas) ? '★' : '☆'}
+                    </button>
+                ))}
+            </div>
+        );
+    };
+
+    // Formata data do comentário
+    const formatarData = (dataString) => {
+        try {
+            const data = new Date(dataString);
+            const agora = new Date();
+            const diffMs = agora - data;
+            const diffMin = Math.floor(diffMs / 60000);
+            const diffHora = Math.floor(diffMs / 3600000);
+            const diffDias = Math.floor(diffMs / 86400000);
+            
+            if (diffMin < 60) {
+                return `há ${diffMin} min${diffMin !== 1 ? 's' : ''}`;
+            } else if (diffHora < 24) {
+                return `há ${diffHora} hora${diffHora !== 1 ? 's' : ''}`;
+            } else if (diffDias < 7) {
+                return `há ${diffDias} dia${diffDias !== 1 ? 's' : ''}`;
+            } else {
+                return data.toLocaleDateString('pt-BR');
+            }
+        } catch {
+            return dataString;
+        }
+    };
+
+    // Função de logout
+    const logout = () => {
+        localStorage.removeItem('token');
+        navigate('/login');
+    };
+
+    // Renderização de loading
+    if (loading) {
+        return (
+            <div className={`min-h-screen flex justify-center items-center ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
+                <div className="text-center">
+                    <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-500"></div>
+                    <p className={`mt-4 ${darkMode ? 'text-white' : 'text-gray-700'}`}>Carregando livro...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (error || !livro) {
+        return (
+            <div className={`min-h-screen flex justify-center items-center ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
+                <div className="text-center max-w-md">
+                    <p className="text-red-500 text-lg mb-4">{error || 'Livro não encontrado'}</p>
+                    <button 
+                        onClick={() => navigate(-1)}
+                        className="bg-emerald-500 text-white px-6 py-2 rounded hover:bg-emerald-600 transition-colors"
+                    >
+                        Voltar
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    const imageUrl = livro.imagem_url 
+        ? `http://localhost:4000${livro.imagem_url}`
+        : '../../assets/livro1.png';
 
     return (
-        <div className={`${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
-            <header className={`pl-50 pr-50 bg-emerald-500 p-6 justify-between items-center gap-20 flex ${darkMode ? 'dark-mode bg-gray-700' : ''}`}>
+        <div className={`min-h-screen ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
+            <header className={`pl-50 pr-50 bg-emerald-500 p-6 justify-between items-center gap-20 flex ${darkMode ? 'dark-mode bg-gray-700 border-b border-emerald-500' : ''}`}>
                 <Link to="/">
                     <img src={darkMode ? logodark : logo} alt="logo" className="w-20" />
                 </Link>
-                <button onClick={() => { logout();}} className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`}title="Sair da conta">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-log-out">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                        <polyline points="16 17 21 12 16 7"/>
-                        <line x1="21" x2="9" y1="12" y2="12"/>
-                    </svg>Sair
-                </button>
+                <div className="flex items-center gap-4">
+                    <Link to="/perfil">
+                        <button className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 hover:bg-gray-600' : 'text-white hover:bg-emerald-600'} transition-colors`}>
+                            Meu Perfil
+                        </button>
+                    </Link>
+                    <button 
+                        onClick={logout} 
+                        className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border hover:bg-gray-600' : 'bg-white text-emerald-500 hover:bg-gray-100'} transition-colors`}
+                        title="Sair da conta"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" x2="9" y1="12" y2="12"/>
+                        </svg>
+                        Sair
+                    </button>
+                </div>
             </header>
             
-            <div className={`flex py-20 justify-center gap-10 border-t-2  ${darkMode ? 'bg-gray-700 border-t-emerald-500 border-b-2 border-b-emerald-500' : 'bg-emerald-500 border-t-white'}`}>
-                <a href="#">
-                    <img src={livro1} alt="livro1" className={`w-100 border-2  rounded-md ${darkMode ? 'border-emerald-500' : 'border-emerald-100'}`}/>
-                </a>
-                <div className={`flex flex-col max-w-165 ${darkMode ? 'text-emerald-300' : 'text-white'}`}>
-                    <h1 className='text-3xl font-bold'>Manifesto do Partido Comunista - Karl Marx e Friedrich Engles</h1>
-                    <h1 className='text-3xl cursor-default'>&#9733; &#9733; &#9733; &#9733; &#9734;</h1>
-                    <br />
-                    <h1>Escrito entre dezembro de 1847 e janeiro de 1848, o Manifesto foi impresso e publicado pela primeira vez em Londres, entre fevereiro e março desse último ano. O pequeno livro é, a um só tempo, documento histórico e material de formação clássico dentro do pensamento marxista, indispensável na formação militante e também de pesquisadores e professores das ciências humanas em geral.</h1>
-                    <br />
-                    <br />
-
-                <div className='flex flex-row gap-10'>
-                    <div>
-                        <h1 className='font-bold flex flex-row gap-2'>País de origem: 
-                            <p className='font-normal'>Inglaterra</p>
-                        </h1>
-                        <h1 className='font-bold flex flex-row gap-2'>Língua matriz: 
-                            <p className='font-normal'>Alemão</p>
-                        </h1>
-                        <h1 className='font-bold flex flex-row gap-2'>Ano de publicação: 
-                            <p className='font-normal'>1848</p>
-                        </h1>
-                        <h1 className='font-bold flex flex-row gap-2'>Duração da leitura: 
-                            <p className='font-normal'>Rápida</p>
-                        </h1>
-                        <h1 className='font-bold flex flex-row gap-2'>Editora: 
-                            <p className='font-normal'>Paz & Terra</p>
-                        </h1>
-                        <h1 className='font-bold flex flex-row gap-2'>Número de páginas: 
-                            <p className='font-normal'>80</p>
-                        </h1>
+            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-700' : 'bg-emerald-500'}`}>
+                <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-10">
+                    {/* Imagem do livro */}
+                    <div className="lg:w-1/3 flex justify-center">
+                        <div className="relative">
+                            <img 
+                                src={imageUrl} 
+                                alt={livro.titulo} 
+                                className={`max-w-xs lg:w-full h-auto border-2 rounded-md shadow-lg ${darkMode ? 'border-emerald-500' : 'border-emerald-100'}`}
+                                onError={(e) => {
+                                    e.target.onerror = null;
+                                    e.target.src = '../../assets/livro1.png';
+                                }}
+                            />
+                            {isOwner && (
+                                <div className="absolute -top-2 -right-2 bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                                    MEU LIVRO
+                                </div>
+                            )}
+                        </div>
                     </div>
+                    
+                    {/* Detalhes do livro */}
+                    <div className={`lg:w-2/3 ${darkMode ? 'text-emerald-300' : 'text-white'}`}>
+                        <h1 className='text-2xl lg:text-3xl font-bold'>{livro.titulo}</h1>
+                        <p className='text-lg lg:text-xl opacity-80 mt-2'>{livro.autor}</p>
+                        
+                        {/* Sistema de avaliação - PARA TODOS OS USUÁRIOS */}
+                        <div className="mt-6">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-4">
+                                <span className="text-lg font-semibold">Avaliação média:</span>
+                                <div className="flex items-center gap-4">
+                                    {carregandoAvaliacoes ? (
+                                        <div className="flex text-2xl">
+                                            <span className="animate-pulse">☆</span>
+                                            <span className="animate-pulse delay-100">☆</span>
+                                            <span className="animate-pulse delay-200">☆</span>
+                                            <span className="animate-pulse delay-300">☆</span>
+                                            <span className="animate-pulse delay-400">☆</span>
+                                        </div>
+                                    ) : (
+                                        renderEstrelas(avaliacaoMedia, false, 'text-2xl')
+                                    )}
+                                    <div className="flex flex-col">
+                                        <span className="text-sm font-semibold">
+                                            {carregandoAvaliacoes ? '...' : avaliacaoMedia.toFixed(1)}/5
+                                        </span>
+                                        <span className="text-xs opacity-80">
+                                            {carregandoAvaliacoes ? 'carregando...' : 
+                                             `(${totalAvaliacoes} ${totalAvaliacoes === 1 ? 'avaliação' : 'avaliações'})`}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            {/* SEÇÃO DE AVALIAÇÃO DO USUÁRIO - PARA TODOS OS USUÁRIOS LOGADOS */}
+                            {user ? (
+                                <div className="mt-4 p-4 rounded-lg bg-emerald-800 bg-opacity-20 border border-emerald-700">
+                                    <p className="font-semibold mb-2">Sua avaliação:</p>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                                        {renderEstrelas(avaliacaoUsuario, true, 'text-3xl')}
+                                        <div className="flex flex-col">
+                                            <span className="text-sm">
+                                                {avaliacaoUsuario > 0 
+                                                    ? `Você deu ${avaliacaoUsuario} estrela${avaliacaoUsuario > 1 ? 's' : ''}`
+                                                    : 'Clique nas estrelas para avaliar'}
+                                            </span>
+                                            {salvandoAvaliacao && (
+                                                <span className="text-sm text-yellow-300 mt-1">Salvando...</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <p className="text-xs mt-2 opacity-80">
+                                        {isOwner ? 'Você é o dono deste livro.' : 'Sua avaliação ajuda outros leitores!'}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="mt-4 p-4 rounded-lg bg-gray-800 bg-opacity-20 border border-gray-700">
+                                    <p className="font-semibold mb-2">Faça login para avaliar</p>
+                                    <p className="text-sm opacity-80">
+                                        Entre na sua conta para dar sua opinião sobre este livro.
+                                    </p>
+                                    <button 
+                                        onClick={() => navigate('/login')}
+                                        className="mt-2 bg-emerald-500 text-white px-4 py-2 rounded text-sm hover:bg-emerald-600 transition-colors"
+                                    >
+                                        Fazer Login
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        
+                        {/* Descrição */}
+                        <div className="mt-6">
+                            <h2 className="text-xl font-semibold mb-2">Descrição</h2>
+                            <p className='text-lg leading-relaxed'>
+                                {livro.descricao_livro || 'Este livro ainda não possui uma descrição.'}
+                            </p>
+                        </div>
+                        
+                        {/* Informações do livro */}
+                        <div className='grid grid-cols-1 md:grid-cols-2 gap-6 mt-6'>
+                            <div>
+                                <h2 className="text-xl font-semibold mb-4">Informações do Livro</h2>
+                                <div className="space-y-3">
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">País de origem:</span>
+                                        <span className="font-normal">{livro.Pais || 'Não informado'}</span>
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">Língua original:</span>
+                                        <span className="font-normal">{livro.lingua_matris || 'Não informada'}</span>
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">Ano de publicação:</span>
+                                        <span className="font-normal">{livro.ano_lancamento || 'Não informado'}</span>
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">Duração da leitura:</span>
+                                        <span className="font-normal">{livro.duracao_leitura || 'Não informada'}</span>
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">Editora:</span>
+                                        <span className="font-normal">{livro.editora || 'Não informada'}</span>
+                                    </div>
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                                        <span className="font-bold min-w-40">Número de páginas:</span>
+                                        <span className="font-normal">{livro.paginas || 'Não informado'}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-                    <br />
-
-                    <div>
-                        <h1 className='text-2xl font-bold'>Tags</h1>
-                        <ul className='grid grid-cols-3'>
-                            <li>História</li>
-                            <li>Filosofia</li>
-                            <li>Sociologia</li>
-                            <li>Comunismo</li>
-                            <li>Capitalismo</li>
-                            <li>Revolta</li>
-                            <li>Revolucionário</li>
-                        </ul>
+                        {/* Botões de ação */}
+                        <div className="mt-8 pt-6 border-t border-emerald-300 flex flex-col sm:flex-row gap-4">
+                            <button 
+                                onClick={() => navigate(-1)}
+                                className="bg-emerald-600 text-white px-6 py-3 rounded hover:bg-emerald-700 transition-colors font-semibold flex-1 text-center"
+                            >
+                                ← Voltar
+                            </button>
+                            
+                            {isOwner && (
+                                <button 
+                                    onClick={() => navigate('/perfil')}
+                                    className="bg-gray-600 text-white px-6 py-3 rounded hover:bg-gray-700 transition-colors font-semibold flex-1 text-center"
+                                >
+                                    Ver no meu perfil
+                                </button>
+                            )}
+                        </div>
                     </div>
-                </div>
-
                 </div>
             </div>
 
-            <Footer/>
+            {/* SEÇÃO DE COMENTÁRIOS */}
+            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-800' : 'bg-gray-100'}`}>
+                <div className="max-w-4xl mx-auto">
+                    <h2 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                        Comentários ({comentarios.length})
+                    </h2>
+                    
+                    {/* Formulário para novo comentário */}
+                    <div className={`mb-8 p-6 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-white'} shadow-md`}>
+                        <h3 className={`text-lg font-semibold mb-4 ${darkMode ? 'text-emerald-300' : 'text-emerald-600'}`}>
+                            Deixe seu comentário
+                        </h3>
+                        <div className="space-y-4">
+                            <textarea
+                                ref={comentarioRef}
+                                value={novoComentario}
+                                onChange={(e) => setNovoComentario(e.target.value)}
+                                placeholder="Escreva seu comentário sobre este livro..."
+                                className={`w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none ${darkMode ? 'bg-gray-600 border-gray-500 text-white placeholder-gray-400' : 'bg-white border-gray-300 text-gray-800 placeholder-gray-500'}`}
+                                rows="3"
+                                maxLength="500"
+                                disabled={enviandoComentario}
+                            />
+                            <div className="flex justify-between items-center">
+                                <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    {novoComentario.length}/500 caracteres
+                                </span>
+                                <button
+                                    onClick={adicionarComentario}
+                                    disabled={!novoComentario.trim() || enviandoComentario}
+                                    className="bg-emerald-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                >
+                                    {enviandoComentario ? (
+                                        <>
+                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                            Enviando...
+                                        </>
+                                    ) : (
+                                        'Enviar Comentário'
+                                    )}
+                                </button>
+                            </div>
+                            {erroComentario && (
+                                <p className="text-red-500 text-sm mt-2">{erroComentario}</p>
+                            )}
+                        </div>
+                    </div>
+                    
+                    {/* Lista de comentários */}
+                    <div className="space-y-6">
+                        {carregandoComentarios ? (
+                            <div className="text-center py-10">
+                                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-500"></div>
+                                <p className={`mt-2 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Carregando comentários...</p>
+                            </div>
+                        ) : comentarios.length === 0 ? (
+                            <div className={`text-center py-10 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
+                                <p className={`${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                    Nenhum comentário ainda. Seja o primeiro a comentar!
+                                </p>
+                            </div>
+                        ) : (
+                            comentarios.map((comentario) => {
+                                const isMeuComentario = comentario.usuario.id.toString() === user?.id.toString();
+                                const podeExcluir = isMeuComentario || isOwner;
+                                
+                                return (
+                                    <div 
+                                        key={comentario.id} 
+                                        className={`p-6 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-white'} shadow-md`}
+                                    >
+                                        <div className="flex justify-between items-start mb-3">
+                                            <div className="flex items-center gap-3">
+                                                <div className={`flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                                    <span className="font-semibold">{comentario.usuario.nome}</span>
+                                                    {comentario.usuario.isDonoLivro && (
+                                                        <span className="bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                                                            CRIADOR
+                                                        </span>
+                                                    )}
+                                                    {isMeuComentario && !comentario.usuario.isDonoLivro && (
+                                                        <span className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                                                            VOCÊ
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                    {formatarData(comentario.criadoEm)}
+                                                </span>
+                                            </div>
+                                            
+                                            {podeExcluir && (
+                                                <button
+                                                    onClick={() => excluirComentario(comentario.id)}
+                                                    className={`text-sm ${darkMode ? 'text-red-400 hover:text-red-300' : 'text-red-500 hover:text-red-600'} transition-colors`}
+                                                    title="Excluir comentário"
+                                                >
+                                                    Excluir
+                                                </button>
+                                            )}
+                                        </div>
+                                        
+                                        <p className={`leading-relaxed ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                                            {comentario.texto}
+                                        </p>
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            <Footer />
         </div>
-    )
+    );
 }

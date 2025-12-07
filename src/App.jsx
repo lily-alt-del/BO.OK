@@ -39,7 +39,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/livro" element={<Livro />}/>
+        <Route path="/livro/:id" element={<ProtectedRoute><Livro /></ProtectedRoute>} />
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/cadastro" element={<PublicRoute><Cadastro /></PublicRoute>} />
         <Route path="/perfil" element={<ProtectedRoute><Perfil/></ProtectedRoute>} />
