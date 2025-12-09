@@ -11,6 +11,7 @@ import Perfil from './pages/Perfil/index.jsx';
 import EditarPerfil from './pages/EditarPerfil/EditarPerfil.jsx';
 import AddBookPage from './pages/AddBook/AddBookPage.jsx';
 import Livro from './pages/Livro/index.jsx';
+import EditBookPage from './pages/EditBook/index.jsx';
 
 // Componente de Layout Simples
 function Layout({ children }) {
@@ -39,6 +40,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/livros/editar/:id" element={<ProtectedRoute><EditBookPage /></ProtectedRoute>} />
         <Route path="/livro/:id" element={<ProtectedRoute><Livro /></ProtectedRoute>} />
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/cadastro" element={<PublicRoute><Cadastro /></PublicRoute>} />

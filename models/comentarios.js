@@ -1,6 +1,6 @@
-// models/comentarios.js
+// models/comentarios.js - ATUALIZADO COM RESPOSTAS
 const { DataTypes } = require('sequelize');
-const sequelize = require('../db/connection'); // ← Mesmo caminho!
+const sequelize = require('../db/connection');
 
 const Comentarios = sequelize.define('Comentarios', {
     id: {
@@ -18,14 +18,23 @@ const Comentarios = sequelize.define('Comentarios', {
     },
     texto: {
         type: DataTypes.TEXT,
-        allowNull: false,
-        validate: {
-            notEmpty: true
-        }
+        allowNull: false
     },
     isDonoLivro: {
         type: DataTypes.BOOLEAN,
         defaultValue: false
+    },
+    // Para respostas - SEM FOREIGN KEY
+    comentarioPaiId: {
+        type: DataTypes.INTEGER,
+        allowNull: true
+    },
+    profundidade: {
+        type: DataTypes.INTEGER,
+        defaultValue: 0,
+        validate: {
+            max: 5
+        }
     }
 }, {
     tableName: 'comentarios',

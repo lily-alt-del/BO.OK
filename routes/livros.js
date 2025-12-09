@@ -109,6 +109,78 @@ router.get('/:id', authMiddleware, async (req, res) => {
     }
 });
 
+
+// PUT /:id - Atualizar livro
+router.put('/:id', authMiddleware, upload.single('imagem'), async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const livroId = req.params.id;
+        
+        const {
+            titulo, ano_lancamento, autor, Pais, lingua_matris,
+            duracao_leitura, editora, paginas, descricao_livro,
+        } = req.body;
+
+        // Busca o livro
+        const livro = await Livros.findByPk(livroId);
+        
+        if (!livro) {
+            return res.status(404).json({ 
+                message: "Livro não encontrado." 
+            });
+        }
+
+        // Verifica se o usuário é o dono do livro
+        if (livro.criadoPor !== userId) {
+            return res.status(403).json({ 
+                message: "Acesso negado. Você não tem permissão para editar este livro." 
+            });
+        }
+
+        // Validações básicas
+        if (paginas && parseInt(paginas, 10) < 1) {
+            return res.status(400).json({ 
+                message: "O número de páginas não pode ser menor que 1." 
+            });
+        }
+        
+        if (ano_lancamento && parseInt(ano_lancamento, 10) < 1) {
+            return res.status(400).json({ 
+                message: "O ano de lançamento não pode ser menor que 1." 
+            });
+        }
+
+        // Atualiza os dados do livro
+        livro.titulo = titulo || livro.titulo;
+        livro.ano_lancamento = ano_lancamento || livro.ano_lancamento;
+        livro.autor = autor || livro.autor;
+        livro.Pais = Pais || livro.Pais;
+        livro.lingua_matris = lingua_matris || livro.lingua_matris;
+        livro.duracao_leitura = duracao_leitura || livro.duracao_leitura;
+        livro.editora = editora || livro.editora;
+        livro.paginas = paginas || livro.paginas;
+        livro.descricao_livro = descricao_livro || livro.descricao_livro;
+
+        // Se uma nova imagem foi enviada, atualiza
+        if (req.file) {
+            livro.imagem_url = `/uploads/${req.file.filename}`;
+        }
+
+        await livro.save();
+
+        return res.status(200).json({
+            message: "Livro atualizado com sucesso!",
+            livro
+        });
+
+    } catch (err) {
+        console.log("ERRO AO ATUALIZAR O LIVRO:", err);
+        return res.status(500).json({ 
+            error: "Erro ao atualizar livro." 
+        });
+    }
+});
+
 router.delete('/:id', authMiddleware, async (req, res) => {
     try {
         const userId = req.user.id;
@@ -341,6 +413,183 @@ router.delete('/comentarios/:id', authMiddleware, async (req, res) => {
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Erro ao excluir comentário' });
+    }
+});
+
+// ====================================================
+// NOVAS ROTAS PARA RESPOSTAS A COMENTÁRIOS
+// ====================================================
+router.get('/comentarios/:comentarioId/respostas', authMiddleware, async (req, res) => {
+    try {
+        const comentarioId = req.params.comentarioId;
+
+        // Busca as respostas
+        const respostas = await Comentarios.findAll({
+            where: { 
+                comentarioPaiId: comentarioId,
+                livroId: req.query.livroId // Para segurança, verifica se pertence ao livro
+            },
+            order: [['createdAt', 'ASC']] // Respostas mais antigas primeiro
+        });
+
+        // Para cada resposta, busca o usuário
+        const respostasComUsuarios = await Promise.all(
+            respostas.map(async (resposta) => {
+                const usuario = findUserById(resposta.userId);
+                
+                // Verifica se é dono do livro
+                const livro = await Livros.findByPk(resposta.livroId);
+                const isDonoLivro = livro && livro.criadoPor === resposta.userId;
+
+                return {
+                    id: resposta.id,
+                    texto: resposta.texto,
+                    criadoEm: resposta.createdAt,
+                    profundidade: resposta.profundidade,
+                    usuario: {
+                        id: usuario?.id || resposta.userId,
+                        nome: usuario?.name || 'Usuário desconhecido',
+                        isDonoLivro: isDonoLivro || resposta.isDonoLivro
+                    }
+                };
+            })
+        );
+
+        res.json(respostasComUsuarios);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Erro ao buscar respostas' });
+    }
+});
+
+// POST /comentarios/:comentarioId/respostas - Responder a um comentário
+router.post('/comentarios/:comentarioId/respostas', authMiddleware, async (req, res) => {
+    try {
+        const comentarioPaiId = req.params.comentarioId;
+        const { texto, livroId } = req.body;
+
+        if (!texto || texto.trim().length === 0) {
+            return res.status(400).json({ message: 'A resposta não pode estar vazia' });
+        }
+
+        if (texto.length > 300) {
+            return res.status(400).json({ message: 'Máximo 300 caracteres para respostas' });
+        }
+
+        // Verifica se o comentário pai existe
+        const comentarioPai = await Comentarios.findByPk(comentarioPaiId);
+        if (!comentarioPai) {
+            return res.status(404).json({ message: 'Comentário não encontrado' });
+        }
+
+        // Verifica profundidade máxima
+        if (comentarioPai.profundidade >= 4) {
+            return res.status(400).json({ message: 'Limite de respostas aninhadas atingido' });
+        }
+
+        // Verifica se o livro existe
+        const livro = await Livros.findByPk(livroId);
+        if (!livro) {
+            return res.status(404).json({ message: 'Livro não encontrado' });
+        }
+
+        // Verifica se é dono do livro
+        const isDonoLivro = livro.criadoPor === req.user.id;
+
+        // Cria a resposta
+        const resposta = await Comentarios.create({
+            livroId: livroId,
+            userId: req.user.id,
+            texto: texto.trim(),
+            isDonoLivro,
+            comentarioPaiId: comentarioPaiId,
+            profundidade: comentarioPai.profundidade + 1
+        });
+
+        // Busca dados do usuário
+        const usuario = findUserById(req.user.id);
+
+        res.status(201).json({
+            message: 'Resposta adicionada!',
+            resposta: {
+                id: resposta.id,
+                texto: resposta.texto,
+                criadoEm: resposta.createdAt,
+                profundidade: resposta.profundidade,
+                usuario: {
+                    id: usuario?.id || req.user.id,
+                    nome: usuario?.name || 'Usuário',
+                    isDonoLivro
+                }
+            }
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Erro ao adicionar resposta' });
+    }
+});
+
+// DELETE /respostas/:respostaId - Remover resposta
+router.delete('/respostas/:respostaId', authMiddleware, async (req, res) => {
+    try {
+        const resposta = await Comentarios.findByPk(req.params.respostaId);
+        
+        if (!resposta) {
+            return res.status(404).json({ message: 'Resposta não encontrada' });
+        }
+
+        const livro = await Livros.findByPk(resposta.livroId);
+        const isDonoResposta = resposta.userId === req.user.id;
+        const isDonoLivro = livro && livro.criadoPor === req.user.id;
+
+        if (!isDonoResposta && !isDonoLivro) {
+            return res.status(403).json({ message: 'Sem permissão' });
+        }
+
+        await resposta.destroy();
+        res.json({ message: 'Resposta excluída!' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Erro ao excluir resposta' });
+    }
+});
+
+// GET /pesquisar - Pesquisar livros
+
+router.get('/pesquisar', authMiddleware, async (req, res) => {
+    try {
+        const { q } = req.query;
+        
+        if (!q || q.trim().length === 0) {
+            return res.status(400).json({ 
+                message: "Digite algo para pesquisar." 
+            });
+        }
+
+        // Pesquisa por título, autor ou descrição
+        const { Op } = require('sequelize');
+        const livros = await Livros.findAll({
+            where: {
+                [Op.or]: [
+                    { titulo: { [Op.like]: `%${q}%` } },
+                    { autor: { [Op.like]: `%${q}%` } },
+                    { descricao_livro: { [Op.like]: `%${q}%` } }
+                ]
+            },
+            limit: 10,
+            order: [['createdAt', 'DESC']]
+        });
+
+        return res.status(200).json({
+            livros,
+            total: livros.length
+        });
+
+    } catch (error) {
+        console.error("Erro ao pesquisar livros:", error);
+        return res.status(500).json({ 
+            message: "Erro interno ao pesquisar livros." 
+        });
     }
 });
 

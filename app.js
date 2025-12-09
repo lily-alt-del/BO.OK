@@ -64,10 +64,11 @@ db.authenticate()
     const Avaliacoes = require('./models/avaliacao');
     const Comentarios = require('./models/comentarios');
     
-    return db.sync({ alter: true });
+    // MUDANÇA CRÍTICA: NÃO use alter: true, use force: false
+    return db.sync({ force: false }); // ← Mude para false
   })
   .then(() => {
-    console.log("✅ Banco de dados sincronizado com sucesso!");
+    console.log("✅ Banco de dados sincronizado!");
     console.log("   📚 Tabelas disponíveis:");
     console.log("   - Livros");
     console.log("   - Avaliacoes");
@@ -75,13 +76,22 @@ db.authenticate()
     
     app.listen(PORT, () => {
         console.log(`🚀 Servidor backend rodando em http://localhost:${PORT}`);
-        console.log(`📖 Rotas de livros: http://localhost:${PORT}/livros`);
-        console.log(`🔐 Rotas de auth: http://localhost:${PORT}/api`);
+        console.log(`🔍 Rota de pesquisa: POST /livros/pesquisar?q=termo`);
     });
   })
   .catch(err => {
-    console.error("❌ ERRO FATAL:", err);
-    console.error("Detalhes:", err.message);
+    console.error("❌ ERRO FATAL:", err.message);
+    
+    // Tentar sincronizar sem alterar tabelas existentes
+    console.log("🔄 Tentando sincronização básica...");
+    db.sync().then(() => {
+        console.log("✅ Sincronização básica bem-sucedida!");
+        app.listen(PORT, () => {
+            console.log(`🚀 Servidor backend rodando em http://localhost:${PORT}`);
+        });
+    }).catch(syncError => {
+        console.error("❌ Falha na sincronização:", syncError.message);
+    });
   });
 
 module.exports = app;

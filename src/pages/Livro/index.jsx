@@ -8,6 +8,287 @@ import logodark from '../../assets/logodark.png';
 import Footer from '../../components/Footer';
 import axios from 'axios';
 
+// Componente para um comentário individual (com respostas)
+const ComentarioItem = ({ 
+    comentario, 
+    livroId, 
+    user, 
+    isOwnerLivro, 
+    onExcluir, 
+    darkMode,
+    profundidade = 0 
+}) => {
+    const [mostrarResposta, setMostrarResposta] = useState(false);
+    const [textoResposta, setTextoResposta] = useState('');
+    const [enviandoResposta, setEnviandoResposta] = useState(false);
+    const [respostas, setRespostas] = useState([]);
+    const [carregandoRespostas, setCarregandoRespostas] = useState(false);
+    const respostaRef = useRef(null);
+    const [mostrarTodasRespostas, setMostrarTodasRespostas] = useState(false);
+
+    // Carrega respostas quando o comentário é expandido
+    useEffect(() => {
+        if (mostrarResposta || mostrarTodasRespostas) {
+            carregarRespostas();
+        }
+    }, [mostrarResposta, mostrarTodasRespostas]);
+
+    const carregarRespostas = async () => {
+        try {
+            setCarregandoRespostas(true);
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            const response = await axios.get(
+                `http://localhost:4000/livros/comentarios/${comentario.id}/respostas?livroId=${livroId}`,
+                { headers }
+            );
+            
+            setRespostas(response.data);
+        } catch (err) {
+            console.error('Erro ao carregar respostas:', err);
+        } finally {
+            setCarregandoRespostas(false);
+        }
+    };
+
+    const adicionarResposta = async () => {
+        if (!textoResposta.trim() || enviandoResposta) return;
+        
+        try {
+            setEnviandoResposta(true);
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            const response = await axios.post(
+                `http://localhost:4000/livros/comentarios/${comentario.id}/respostas`,
+                { 
+                    texto: textoResposta,
+                    livroId: livroId
+                },
+                { headers }
+            );
+            
+            // Adiciona a nova resposta à lista
+            setRespostas(prev => [...prev, response.data.resposta]);
+            setTextoResposta('');
+            setMostrarResposta(false);
+            
+            // Foca novamente no textarea
+            if (respostaRef.current) {
+                respostaRef.current.focus();
+            }
+            
+            alert('Resposta adicionada com sucesso!');
+        } catch (err) {
+            console.error('Erro ao enviar resposta:', err);
+            alert(err.response?.data?.message || 'Erro ao enviar resposta.');
+        } finally {
+            setEnviandoResposta(false);
+        }
+    };
+
+    const excluirResposta = async (respostaId) => {
+        if (!window.confirm('Tem certeza que deseja excluir esta resposta?')) return;
+        
+        try {
+            const token = localStorage.getItem('token');
+            const headers = { Authorization: `Bearer ${token}` };
+            
+            await axios.delete(
+                `http://localhost:4000/livros/respostas/${respostaId}`,
+                { headers }
+            );
+            
+            // Remove a resposta da lista
+            setRespostas(prev => prev.filter(r => r.id !== respostaId));
+            alert('Resposta excluída com sucesso!');
+        } catch (err) {
+            console.error('Erro ao excluir resposta:', err);
+            alert(err.response?.data?.message || 'Erro ao excluir resposta.');
+        }
+    };
+
+    const isMeuComentario = comentario.usuario.id.toString() === user?.id.toString();
+    const podeExcluir = isMeuComentario || isOwnerLivro;
+
+    // Limitar profundidade máxima
+    const maxProfundidade = 3;
+    if (profundidade >= maxProfundidade) {
+        return null;
+    }
+
+    const margemEsquerda = profundidade * 2;
+
+    return (
+        <div className={`mb-4 ${profundidade > 0 ? 'ml-8' : ''}`}>
+            {/* Comentário principal */}
+            <div 
+                className={`p-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-white'} shadow-md border-l-4 ${
+                    comentario.usuario.isDonoLivro ? 'border-emerald-500' : 
+                    isMeuComentario ? 'border-blue-500' : 'border-gray-300'
+                }`}
+                style={{ marginLeft: `${margemEsquerda}rem` }}
+            >
+                <div className="flex justify-between items-start mb-3">
+                    <div className="flex items-center gap-3">
+                        <div className={`flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                            <span className="font-semibold">{comentario.usuario.nome}</span>
+                            {comentario.usuario.isDonoLivro && (
+                                <span className="bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                                    CRIADOR
+                                </span>
+                            )}
+                            {isMeuComentario && !comentario.usuario.isDonoLivro && (
+                                <span className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded-full">
+                                    VOCÊ
+                                </span>
+                            )}
+                        </div>
+                        <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                            {formatarData(comentario.criadoEm)}
+                        </span>
+                    </div>
+                    
+                    {podeExcluir && (
+                        <button
+                            onClick={() => onExcluir(comentario.id)}
+                            className={`text-sm ${darkMode ? 'text-red-400 hover:text-red-300' : 'text-red-500 hover:text-red-600'} transition-colors`}
+                            title="Excluir comentário"
+                        >
+                            Excluir
+                        </button>
+                    )}
+                </div>
+                
+                <p className={`leading-relaxed mb-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                    {comentario.texto}
+                </p>
+                
+                {/* Botões de ação */}
+                <div className="flex gap-4 mt-3 pt-3 border-t border-gray-300 border-opacity-30">
+                    {user && profundidade < maxProfundidade && (
+                        <button
+                            onClick={() => setMostrarResposta(!mostrarResposta)}
+                            className={`text-sm ${darkMode ? 'text-emerald-400 hover:text-emerald-300' : 'text-emerald-600 hover:text-emerald-700'} transition-colors`}
+                        >
+                            {mostrarResposta ? 'Cancelar' : 'Responder'}
+                        </button>
+                    )}
+                    
+                    {respostas.length > 0 && (
+                        <button
+                            onClick={() => setMostrarTodasRespostas(!mostrarTodasRespostas)}
+                            className={`text-sm ${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-600 hover:text-gray-700'} transition-colors`}
+                        >
+                            {mostrarTodasRespostas ? 'Ocultar respostas' : `Ver ${respostas.length} resposta${respostas.length !== 1 ? 's' : ''}`}
+                        </button>
+                    )}
+                </div>
+                
+                {/* Formulário de resposta */}
+                {mostrarResposta && user && (
+                    <div className={`mt-4 p-3 rounded-lg ${darkMode ? 'bg-gray-800 bg-opacity-20' : 'bg-white'}`}>
+                        <textarea
+                            ref={respostaRef}
+                            value={textoResposta}
+                            onChange={(e) => setTextoResposta(e.target.value)}
+                            placeholder="Escreva sua resposta..."
+                            className={`w-full px-3 py-2 rounded-lg border focus:outline-none focus:ring-1 focus:ring-emerald-500 resize-none text-sm ${darkMode ? 'bg-gray-600 border-gray-200 text-white placeholder-gray-100' : 'bg-white border-gray-300 text-gray-800 placeholder-gray-500'}`}
+                            rows="2"
+                            maxLength="300"
+                            disabled={enviandoResposta}
+                        />
+                        <div className="flex justify-between items-center mt-2">
+                            <span className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                {textoResposta.length}/300 caracteres
+                            </span>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={() => setMostrarResposta(false)}
+                                    className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1 rounded"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    onClick={adicionarResposta}
+                                    disabled={!textoResposta.trim() || enviandoResposta}
+                                    className="bg-emerald-500 text-white text-sm px-3 py-1 rounded hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+                                >
+                                    {enviandoResposta ? (
+                                        <>
+                                            <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                            Enviando...
+                                        </>
+                                    ) : (
+                                        'Enviar'
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+            
+            {/* Lista de respostas */}
+            {(mostrarTodasRespostas || mostrarResposta) && (
+                <div className="mt-2">
+                    {carregandoRespostas ? (
+                        <div className="text-center py-2">
+                            <div className="inline-block animate-spin rounded-full h-4 w-4 border-b-2 border-emerald-500"></div>
+                            <p className={`text-xs mt-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Carregando respostas...</p>
+                        </div>
+                    ) : respostas.length > 0 ? (
+                        respostas.map((resposta) => (
+                            <ComentarioItem
+                                key={resposta.id}
+                                comentario={resposta}
+                                livroId={livroId}
+                                user={user}
+                                isOwnerLivro={isOwnerLivro}
+                                onExcluir={excluirResposta}
+                                darkMode={darkMode}
+                                profundidade={profundidade + 1}
+                            />
+                        ))
+                    ) : (
+                        !mostrarResposta && (
+                            <p className={`text-sm italic ml-8 ${darkMode ? 'text-gray-500' : 'text-gray-400'}`}>
+                                Nenhuma resposta ainda.
+                            </p>
+                        )
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
+// Função para formatar data
+const formatarData = (dataString) => {
+    try {
+        const data = new Date(dataString);
+        const agora = new Date();
+        const diffMs = agora - data;
+        const diffMin = Math.floor(diffMs / 60000);
+        const diffHora = Math.floor(diffMs / 3600000);
+        const diffDias = Math.floor(diffMs / 86400000);
+        
+        if (diffMin < 60) {
+            return `há ${diffMin} min${diffMin !== 1 ? 's' : ''}`;
+        } else if (diffHora < 24) {
+            return `há ${diffHora} hora${diffHora !== 1 ? 's' : ''}`;
+        } else if (diffDias < 7) {
+            return `há ${diffDias} dia${diffDias !== 1 ? 's' : ''}`;
+        } else {
+            return data.toLocaleDateString('pt-BR');
+        }
+    } catch {
+        return dataString;
+    }
+};
+
+// Componente principal Livro
 export default function Livro() {
     const { darkMode } = useTheme();
     const { user } = useAuth();
@@ -28,7 +309,7 @@ export default function Livro() {
     const [salvandoAvaliacao, setSalvandoAvaliacao] = useState(false);
     const [carregandoAvaliacoes, setCarregandoAvaliacoes] = useState(false);
     
-    // Estados para comentários
+    // Estados para comentários principais
     const [comentarios, setComentarios] = useState([]);
     const [novoComentario, setNovoComentario] = useState('');
     const [carregandoComentarios, setCarregandoComentarios] = useState(false);
@@ -61,14 +342,14 @@ export default function Livro() {
                 const livroData = livroResponse.data;
                 setLivro(livroData);
                 
-                // 2. Verifica se o usuário é o dono do livro (apenas para badge)
+                // 2. Verifica se o usuário é o dono do livro
                 if (user && livroData.criadoPor && livroData.criadoPor.toString() === user.id.toString()) {
                     setIsOwner(true);
                 } else {
                     setIsOwner(false);
                 }
 
-                // 3. Busca a avaliação do usuário atual (QUALQUER USUÁRIO)
+                // 3. Busca a avaliação do usuário atual
                 try {
                     const avaliacaoResponse = await axios.get(
                         `http://localhost:4000/livros/${id}/avaliacao`,
@@ -76,7 +357,6 @@ export default function Livro() {
                     );
                     setAvaliacaoUsuario(avaliacaoResponse.data.avaliacao || 0);
                 } catch (avaliacaoError) {
-                    console.log('Usuário ainda não avaliou este livro');
                     setAvaliacaoUsuario(0);
                 }
 
@@ -89,20 +369,20 @@ export default function Livro() {
                     setAvaliacaoMedia(mediaResponse.data.media || 0);
                     setTotalAvaliacoes(mediaResponse.data.totalAvaliacoes || 0);
                 } catch (mediaError) {
-                    console.log('Erro ao buscar média:', mediaError.message);
                     setAvaliacaoMedia(0);
                     setTotalAvaliacoes(0);
                 }
 
-                // 5. Busca os comentários
+                // 5. Busca os comentários principais
                 try {
                     const comentariosResponse = await axios.get(
                         `http://localhost:4000/livros/${id}/comentarios`,
                         { headers }
                     );
-                    setComentarios(comentariosResponse.data);
+                    // Filtra apenas comentários principais
+                    const comentariosPrincipais = comentariosResponse.data.filter(c => !c.comentarioPaiId);
+                    setComentarios(comentariosPrincipais);
                 } catch (comentariosError) {
-                    console.log('Erro ao buscar comentários:', comentariosError.message);
                     setComentarios([]);
                 }
                 
@@ -124,7 +404,7 @@ export default function Livro() {
         }
     }, [id, navigate, user]);
 
-    // Função para salvar avaliação (TODOS OS USUÁRIOS PODEM)
+    // Função para salvar avaliação
     const salvarAvaliacao = async (estrelas) => {
         if (salvandoAvaliacao) return;
         
@@ -133,7 +413,6 @@ export default function Livro() {
             const token = localStorage.getItem('token');
             const headers = { Authorization: `Bearer ${token}` };
             
-            // Salva a avaliação
             const response = await axios.post(
                 `http://localhost:4000/livros/${id}/avaliacao`,
                 { estrelas },
@@ -142,7 +421,6 @@ export default function Livro() {
             
             setAvaliacaoUsuario(estrelas);
             
-            // Atualiza a média
             try {
                 const mediaResponse = await axios.get(
                     `http://localhost:4000/livros/${id}/media-avaliacoes`,
@@ -163,7 +441,7 @@ export default function Livro() {
         }
     };
 
-    // Função para adicionar comentário
+    // Função para adicionar comentário principal
     const adicionarComentario = async () => {
         if (!novoComentario.trim() || enviandoComentario) return;
         
@@ -184,7 +462,6 @@ export default function Livro() {
             setComentarios(prev => [response.data.comentario, ...prev]);
             setNovoComentario('');
             
-            // Foca novamente no textarea
             if (comentarioRef.current) {
                 comentarioRef.current.focus();
             }
@@ -198,7 +475,7 @@ export default function Livro() {
         }
     };
 
-    // Função para excluir comentário
+    // Função para excluir comentário principal
     const excluirComentario = async (comentarioId) => {
         if (!window.confirm('Tem certeza que deseja excluir este comentário?')) return;
         
@@ -211,7 +488,6 @@ export default function Livro() {
                 { headers }
             );
             
-            // Remove o comentário da lista
             setComentarios(prev => prev.filter(c => c.id !== comentarioId));
             alert('Comentário excluído com sucesso!');
         } catch (err) {
@@ -220,10 +496,9 @@ export default function Livro() {
         }
     };
 
-    // Função para renderizar estrelas (INTERATIVAS PARA TODOS OS USUÁRIOS LOGADOS)
+    // Função para renderizar estrelas
     const renderEstrelas = (numeroEstrelas, interativo = false, tamanho = 'text-3xl') => {
-        // Para avaliação do usuário, sempre interativo se logado
-        const podeAvaliar = !!user; // Qualquer usuário logado pode avaliar
+        const podeAvaliar = !!user;
         
         return (
             <div className={`flex ${tamanho} ${interativo && podeAvaliar ? 'cursor-pointer' : 'cursor-default'}`}>
@@ -251,30 +526,6 @@ export default function Livro() {
                 ))}
             </div>
         );
-    };
-
-    // Formata data do comentário
-    const formatarData = (dataString) => {
-        try {
-            const data = new Date(dataString);
-            const agora = new Date();
-            const diffMs = agora - data;
-            const diffMin = Math.floor(diffMs / 60000);
-            const diffHora = Math.floor(diffMs / 3600000);
-            const diffDias = Math.floor(diffMs / 86400000);
-            
-            if (diffMin < 60) {
-                return `há ${diffMin} min${diffMin !== 1 ? 's' : ''}`;
-            } else if (diffHora < 24) {
-                return `há ${diffHora} hora${diffHora !== 1 ? 's' : ''}`;
-            } else if (diffDias < 7) {
-                return `há ${diffDias} dia${diffDias !== 1 ? 's' : ''}`;
-            } else {
-                return data.toLocaleDateString('pt-BR');
-            }
-        } catch {
-            return dataString;
-        }
     };
 
     // Função de logout
@@ -344,6 +595,7 @@ export default function Livro() {
             
             <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-700' : 'bg-emerald-500'}`}>
                 <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-10">
+                    
                     {/* Imagem do livro */}
                     <div className="lg:w-1/3 flex justify-center">
                         <div className="relative">
@@ -369,7 +621,7 @@ export default function Livro() {
                         <h1 className='text-2xl lg:text-3xl font-bold'>{livro.titulo}</h1>
                         <p className='text-lg lg:text-xl opacity-80 mt-2'>{livro.autor}</p>
                         
-                        {/* Sistema de avaliação - PARA TODOS OS USUÁRIOS */}
+                        {/* Sistema de avaliação */}
                         <div className="mt-6">
                             <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-4">
                                 <span className="text-lg font-semibold">Avaliação média:</span>
@@ -397,7 +649,7 @@ export default function Livro() {
                                 </div>
                             </div>
                             
-                            {/* SEÇÃO DE AVALIAÇÃO DO USUÁRIO - PARA TODOS OS USUÁRIOS LOGADOS */}
+                            {/* SEÇÃO DE AVALIAÇÃO DO USUÁRIO */}
                             {user ? (
                                 <div className="mt-4 p-4 rounded-lg bg-emerald-800 bg-opacity-20 border border-emerald-700">
                                     <p className="font-semibold mb-2">Sua avaliação:</p>
@@ -485,12 +737,21 @@ export default function Livro() {
                             </button>
                             
                             {isOwner && (
-                                <button 
-                                    onClick={() => navigate('/perfil')}
-                                    className="bg-gray-600 text-white px-6 py-3 rounded hover:bg-gray-700 transition-colors font-semibold flex-1 text-center"
-                                >
-                                    Ver no meu perfil
-                                </button>
+                                <>
+                                    <button 
+                                        onClick={() => navigate(`/livros/editar/${id}`)}
+                                        className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 transition-colors font-semibold flex-1 text-center"
+                                    >
+                                        ✏️ Editar Livro
+                                    </button>
+                                    
+                                    <button 
+                                        onClick={() => navigate('/perfil')}
+                                        className="bg-gray-600 text-white px-6 py-3 rounded hover:bg-gray-700 transition-colors font-semibold flex-1 text-center"
+                                    >
+                                        Ver no meu perfil
+                                    </button>
+                                </>
                             )}
                         </div>
                     </div>
@@ -498,7 +759,7 @@ export default function Livro() {
             </div>
 
             {/* SEÇÃO DE COMENTÁRIOS */}
-            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-700 border-t border-emerald-500' : 'bg-white'}`}>
+            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
                 <div className="max-w-4xl mx-auto">
                     <h2 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
                         Comentários ({comentarios.length})
@@ -527,7 +788,7 @@ export default function Livro() {
                                 <button
                                     onClick={adicionarComentario}
                                     disabled={!novoComentario.trim() || enviandoComentario}
-                                    className="bg-emerald-500 text-white px-6 py-2 rounded-lg font-semibold hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                    className="bg-emerald-500 text-white px-6  py-2 rounded-lg font-semibold hover:bg-emerald-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                                 >
                                     {enviandoComentario ? (
                                         <>
@@ -559,52 +820,17 @@ export default function Livro() {
                                 </p>
                             </div>
                         ) : (
-                            comentarios.map((comentario) => {
-                                const isMeuComentario = comentario.usuario.id.toString() === user?.id.toString();
-                                const podeExcluir = isMeuComentario || isOwner;
-                                
-                                return (
-                                    <div 
-                                        key={comentario.id} 
-                                        className={`p-6 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-white'} shadow-md`}
-                                    >
-                                        <div className="flex justify-between items-start mb-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className={`flex items-center gap-2 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                                    <span className="font-semibold">{comentario.usuario.nome}</span>
-                                                    {comentario.usuario.isDonoLivro && (
-                                                        <span className="bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-full">
-                                                            CRIADOR
-                                                        </span>
-                                                    )}
-                                                    {isMeuComentario && !comentario.usuario.isDonoLivro && (
-                                                        <span className="bg-blue-500 text-white text-xs font-bold px-2 py-1 rounded-full">
-                                                            VOCÊ
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <span className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                                                    {formatarData(comentario.criadoEm)}
-                                                </span>
-                                            </div>
-                                            
-                                            {podeExcluir && (
-                                                <button
-                                                    onClick={() => excluirComentario(comentario.id)}
-                                                    className={`text-sm ${darkMode ? 'text-red-400 hover:text-red-300' : 'text-red-500 hover:text-red-600'} transition-colors`}
-                                                    title="Excluir comentário"
-                                                >
-                                                    Excluir
-                                                </button>
-                                            )}
-                                        </div>
-                                        
-                                        <p className={`leading-relaxed ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                            {comentario.texto}
-                                        </p>
-                                    </div>
-                                );
-                            })
+                            comentarios.map((comentario) => (
+                                <ComentarioItem
+                                    key={comentario.id}
+                                    comentario={comentario}
+                                    livroId={id}
+                                    user={user}
+                                    isOwnerLivro={isOwner}
+                                    onExcluir={excluirComentario}
+                                    darkMode={darkMode}
+                                />
+                            ))
                         )}
                     </div>
                 </div>
