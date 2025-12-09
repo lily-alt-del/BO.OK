@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import Header from '../../components/Head'; // Reutilize seu header
+import Footer from '../../components/Footer'; 
 
 export default function EditarPerfil() {
     const { darkMode } = useTheme();
@@ -98,10 +99,10 @@ export default function EditarPerfil() {
     };
 
     return (
-        <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-800'}`}>
+        <div className={`min-h-screen ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
             <Header />
-            <main className="container mx-auto mt-10 px-4 pb-10">
-                <div className={`max-w-2xl mx-auto p-8 rounded-lg shadow-md ${darkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white'}`}>
+            <main className={`container mx-auto mt-10 px-4 pt-10 ${darkMode ? 'border-t border-emerald-500' : ''}`}>
+                <div className={`max-w-2xl mx-auto p-8 rounded-lg shadow-md ${darkMode ? 'bg-gray-700 border-2 border-emerald-500' : 'bg-white'}`}>
                     <h1 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>Editar Perfil</h1>
                     {error && <p className="text-red-500 bg-red-100 p-3 rounded-md mb-4">{error}</p>}
                     {success && <p className="text-green-500 bg-green-100 p-3 rounded-md mb-4">{success}</p>}
@@ -128,13 +129,14 @@ export default function EditarPerfil() {
                             <input type="file" name="cover" accept="image/*" onChange={(e) => setCoverFile(e.target.files[0])} className={`w-full text-sm rounded-lg border cursor-pointer ${darkMode ? 'text-gray-400 bg-gray-700 border-gray-600' : 'text-gray-900 bg-gray-50 border-gray-300'}`} />
                         </div>
                         <div className="text-right pt-4">
-                            <button type="submit" disabled={loading} className="bg-emerald-600 text-white font-bold py-2 px-6 rounded-md hover:bg-emerald-700 disabled:bg-emerald-400">
+                            <button type="submit" disabled={loading} className={`font-bold py-2 px-6 rounded-md  ${darkMode ? 'text-emerald-500 border border-emerald-500 hover:border-emerald-300 hover:text-emerald-300' : 'bg-emerald-500 text-white hover:bg-emerald-700 disabled:bg-emerald-500'}`}>
                                 {loading ? 'Salvando...' : 'Salvar Alterações'}
                             </button>
                         </div>
                     </form>
                 </div>
             </main>
+            <Footer />
         </div>
     );
 }

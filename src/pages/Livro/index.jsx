@@ -498,7 +498,7 @@ export default function Livro() {
             </div>
 
             {/* SEÇÃO DE COMENTÁRIOS */}
-            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-800' : 'bg-gray-100'}`}>
+            <div className={`py-10 px-4 lg:px-0 ${darkMode ? 'bg-gray-700 border-t border-emerald-500' : 'bg-white'}`}>
                 <div className="max-w-4xl mx-auto">
                     <h2 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>
                         Comentários ({comentarios.length})

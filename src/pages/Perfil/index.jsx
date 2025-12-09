@@ -77,7 +77,7 @@ const TabContent = ({ type, darkMode }) => {
   if (type === 'Reviews' || type === 'Comentários') {
     return (
       <div className="pt-8 text-center">
-        <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>
+        <p className={darkMode ? 'text-gray-400' : 'text-gray-700'}>
           Você ainda não tem {type.toLowerCase()} adicionados...
         </p>
       </div>
@@ -91,7 +91,7 @@ const TabContent = ({ type, darkMode }) => {
       <div className="pt-8">
         {livros.length === 0 ? (
           <div className="text-center">
-            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Nenhum livro adicionado...</p>
+            <p className={darkMode ? 'text-gray-400' : 'text-gray-700'}>Nenhum livro adicionado...</p>
             <Link to="/livros/add"><button className="mt-4 px-4 py-2 bg-emerald-500 text-white rounded hover:bg-emerald-600">Adicionar livro</button></Link>
           </div>
         ) : (
@@ -100,16 +100,16 @@ const TabContent = ({ type, darkMode }) => {
               const imageUrlCompleta = livro.imagem_url ? `http://localhost:4000${livro.imagem_url}` : null;
               return (
                 <Link key={livro.id} to={`/livro/${livro.id}`}>
-                <div key={livro.id} className="group relative bg-white rounded-lg overflow-hidden shadow p-4">
+                <div key={livro.id} className={`group relative rounded-lg overflow-hidden shadow p-4 ${darkMode ? 'bg-gray-700 border-2 border-emerald-700' : 'bg-emerald-500'}`}>
                   {imageUrlCompleta ? (
                     <img src={imageUrlCompleta} alt={livro.titulo} className="w-3xl h-40 object-cover border border-emerald-700 rounded-2xl" />
                   ) : (
                     <div className="w-full h-40 bg-gray-200 rounded mb-2" />
                   )}
-                  <h3 className="font-semibold mt-2">{livro.titulo}</h3>
-                  <p className="text-sm opacity-75">{livro.autor}</p>
+                  <h3 className={`font-semibold mt-2 ${darkMode ? 'text-emerald-500' : 'text-white'}`}>{livro.titulo}</h3>
+                  <p className={`text-sm opacity-75 ${darkMode ? 'text-emerald-500' : 'text-white'}`}>{livro.autor}</p>
                   <div className="flex justify-between mt-3">
-                    <button onClick={() => handleDelete(livro.id)} className="text-sm text-red-500">Remover</button>
+                    <button onClick={() => handleDelete(livro.id)} className={`text-sm ${darkMode ? 'text-red-500' : 'text-red-700'}`}>Remover</button>
                   </div>
                 </div>
               </Link>
@@ -168,9 +168,9 @@ export default function Perfil() {
   const handleTabClick = (tabName) => setActiveTab(tabName);
 
   const getTabClasses = (tabName) => {
-    const base = `cursor-pointer transition-all duration-300 ease-in-out pb-2 border-b-4`;
-    const active = `font-bold border-emerald-500 text-emerald-500`;
-    const inactive = `font-semibold border-transparent ${darkMode ? 'text-gray-400 hover:border-gray-500' : 'text-gray-400 hover:border-gray-500'}`;
+    const base = `cursor-pointer transition-all duration-300 ease-in-out pb-2 border-b-4 ${darkMode ? '' : ''}`;
+    const active = `font-bold border-emerald-500 text-emerald-500 ${darkMode ? '' : ''}`;
+    const inactive = `font-semibold border-transparent ${darkMode ? 'text-gray-800 hover:border-gray-800' : 'text-gray-400 hover:border-gray-400'}`;
     return `${base} ${activeTab === tabName ? active : inactive}`;
   };
 
@@ -195,35 +195,35 @@ export default function Perfil() {
   }
 
   return (
-    <div className={`min-h-screen ${darkMode ? 'bg-gray-900' : 'bg-gray-800'}`}>
-      <header className={`pl-50 pr-50 p-6 justify-between items-center gap-20 flex ${darkMode ? 'bg-gray-800 border-b border-gray-700' : 'bg-emerald-500 border-b border-white'}`}>
+    <div className={`min-h-screen ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>
+      <header className={`pl-50 pr-50 p-6 justify-between items-center gap-20 flex ${darkMode ? 'bg-gray-700 border-b border-emerald-500' : 'bg-emerald-500 border-b border-white'}`}>
         <Link to="/"><img src={darkMode ? logodark : logo} alt="logo" className="w-20" /></Link>
         <button onClick={logout} className={`flex items-center gap-2 rounded-md py-2 px-3 cursor-pointer ${darkMode ? 'text-emerald-300 border-emerald-300 border' : 'bg-white text-emerald-500'}`} title="Sair da conta">Sair</button>
       </header>
 
       <section
-        className={`h-48 bg-cover bg-center border-t-2 border-b-2 ${!coverUrl && (darkMode ? 'capadark' : 'capa')}`}
+        className={`h-48 bg-cover bg-center ${!coverUrl && (darkMode ? 'capadark' : 'capa')}`}
         style={{ backgroundImage: coverUrl ? `url(${coverUrl})` : 'none' }}
       ></section>
 
-      <div className={`flex justify-between ${darkMode ? 'bg-gray-800' : 'bg-emerald-500'}`}>
+      <div className={`flex justify-between ${darkMode ? 'border-t border-emerald-500 bg-gray-700' : 'bg-emerald-500 border-t border-white'}`}>
         <div
           className={`ml-20 -mt-16 w-32 h-32 rounded-full border-4 bg-cover bg-center ${darkMode ? 'border-emerald-500 bg-gray-700' : 'border-white bg-emerald-300'}`}
           style={{ backgroundImage: avatarUrl ? `url(${avatarUrl})` : 'none' }}
         ></div>
         <div>
           <Link to="/perfil/editar">
-            <button className={`mt-5 mr-20 px-4 py-2 rounded font-semibold border-2 ${darkMode ? 'bg-emerald-500 text-white' : 'bg-emerald-500 text-white border-white'}`}>Editar Perfil</button>
+            <button className={`mt-5 mr-20 px-4 py-2 rounded font-semibold border-2 ${darkMode ? 'bg-gray-700 text-emerald-500' : 'bg-emerald-500 text-white border-white'}`}>Editar Perfil</button>
           </Link>
         </div>
       </div>
 
-      <div className={`flex justify-between ${darkMode ? 'bg-gray-800 border-b-2 border-b-gray-700' : 'bg-emerald-500'}`}>
+      <div className={`flex justify-between ${darkMode ? 'bg-gray-700 border-b-2 border-emerald-500' : 'bg-emerald-500'}`}>
         <div>
-          <h1 className={`text-3xl font-bold mt-5 ml-20 ${darkMode ? 'text-emerald-500' : 'text-white'}`}>
+          <h1 className={`text-3xl font-bold mt-5 ml-20 ${darkMode ? 'text-emerald-400' : 'text-white'}`}>
             {profile?.name || 'Nome do Usuário'}
           </h1>
-          <p className={`mt-5 mb-5 ml-20 ${darkMode ? 'text-emerald-700' : 'text-emerald-100'}`}>
+          <p className={`mt-5 mb-5 ml-20 ${darkMode ? 'text-emerald-500' : 'text-emerald-100'}`}>
             {profile?.apfs || 'APFs'} {/* Ingressou em {ingresso} */}
             <span className="ml-2 text-sm opacity-80">• Ingressou em {ingresso}</span>
           </p>
@@ -241,7 +241,7 @@ export default function Perfil() {
           <h1 className={getTabClasses('Comentários')} onClick={() => handleTabClick('Comentários')}>Comentários</h1>
           <h1 className={getTabClasses('Livros Adicionados')} onClick={() => handleTabClick('Livros Adicionados')}>Livros Adicionados</h1>
         </div>
-        <hr className={`ml-20 mr-20 ${darkMode ? 'border-gray-700' : 'border-gray-300'}`} />
+        <hr className={`ml-20 mr-20 ${darkMode ? 'border-gray-800' : 'border-gray-400'}`} />
         <div className="px-20 pb-10">
           <TabContent type={activeTab} darkMode={darkMode} />
         </div>

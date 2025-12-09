@@ -15,7 +15,7 @@ import Livro from './pages/Livro/index.jsx';
 // Componente de Layout Simples
 function Layout({ children }) {
   const { darkMode } = useTheme();
-  return <div className={`min-h-screen ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>{children}</div>;
+  return <div className={`min-h-screen ${darkMode ? 'bg-gray-700' : 'bg-white'}`}>{children}</div>;
 }
 
 // Componentes de Proteção de Rota
