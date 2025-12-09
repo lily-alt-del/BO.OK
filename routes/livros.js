@@ -392,29 +392,136 @@ router.post('/:id/comentarios', authMiddleware, async (req, res) => {
 });
 
 // DELETE /comentarios/:id - Remover comentário
+// ROTA DELETE URGENTE - coloque no seu routes/livros.js
+// NO SEU routes/livros.js - SUBSTITUA a rota DELETE por esta:
 router.delete('/comentarios/:id', authMiddleware, async (req, res) => {
+    console.log(`🗑️  DELETE - ID: ${req.params.id}, User: ${req.user.id}`);
+    
+    const sequelize = require('../db/connection');
+    
     try {
-        const comentario = await Comentarios.findByPk(req.params.id);
+        // === 1. BUSCAR COMENTÁRIO ===
+        console.log('1. Buscando comentário...');
+        const comentarioResult = await sequelize.query(
+            'SELECT * FROM comentarios WHERE id = ?',
+            { replacements: [req.params.id] }
+        );
         
-        if (!comentario) {
-            return res.status(404).json({ message: 'Comentário não encontrado' });
+        // Acessar CORRETAMENTE: result[0] contém os dados
+        const comentarios = comentarioResult[0];
+        console.log('Resultado da busca:', comentarios);
+        
+        if (!comentarios || comentarios.length === 0) {
+            console.log('❌ Comentário não encontrado');
+            return res.status(404).json({ 
+                success: false, 
+                message: 'Comentário não encontrado' 
+            });
         }
-
-        const livro = await Livros.findByPk(comentario.livroId);
-        const isDonoComentario = comentario.userId === req.user.id;
-        const isDonoLivro = livro && livro.criadoPor === req.user.id;
-
+        
+        const comentario = comentarios[0];
+        console.log('Comentário encontrado:', comentario);
+        
+        // === 2. BUSCAR LIVRO ===
+        console.log('2. Buscando livro...');
+        const livroResult = await sequelize.query(
+            'SELECT * FROM livros WHERE id = ?',
+            { replacements: [comentario.livroId] }
+        );
+        
+        const livros = livroResult[0];
+        
+        if (!livros || livros.length === 0) {
+            console.log('❌ Livro não encontrado');
+            return res.status(404).json({ 
+                success: false, 
+                message: 'Livro não encontrado' 
+            });
+        }
+        
+        const livro = livros[0];
+        console.log('Livro encontrado:', livro);
+        
+        // === 3. VERIFICAR PERMISSÕES ===
+        console.log('3. Verificando permissões...');
+        
+        // Converter TUDO para string para comparação segura
+        const userId = String(req.user.id);
+        const comentarioUserId = String(comentario.userId);
+        const livroCriadoPor = String(livro.criadoPor);
+        
+        const isDonoComentario = userId === comentarioUserId;
+        const isDonoLivro = userId === livroCriadoPor;
+        
+        console.log('IDs comparados:');
+        console.log('  Usuário logado:', userId, typeof userId);
+        console.log('  Dono comentário:', comentarioUserId, typeof comentario.userId);
+        console.log('  Dono livro:', livroCriadoPor, typeof livro.criadoPor);
+        console.log('  É dono do comentário?', isDonoComentario);
+        console.log('  É dono do livro?', isDonoLivro);
+        
         if (!isDonoComentario && !isDonoLivro) {
-            return res.status(403).json({ message: 'Sem permissão' });
+            console.log('❌ Sem permissão para excluir');
+            return res.status(403).json({ 
+                success: false, 
+                message: 'Você não tem permissão para excluir este comentário' 
+            });
         }
-
-        await comentario.destroy();
-        res.json({ message: 'Comentário excluído!' });
+        
+        console.log('✅ Permissão CONFIRMADA');
+        
+        // === 4. EXCLUIR ===
+        console.log('4. Iniciando exclusão...');
+        
+        // Usar transação para segurança
+        await sequelize.query('BEGIN TRANSACTION');
+        
+        try {
+            // 4.1 Excluir respostas primeiro
+            console.log('  4.1 Excluindo respostas...');
+            const respostasResult = await sequelize.query(
+                'DELETE FROM comentarios WHERE comentarioPaiId = ?',
+                { replacements: [req.params.id] }
+            );
+            console.log('    Resultado:', respostasResult[0]);
+            
+            // 4.2 Excluir comentário principal
+            console.log('  4.2 Excluindo comentário principal...');
+            const principalResult = await sequelize.query(
+                'DELETE FROM comentarios WHERE id = ?',
+                { replacements: [req.params.id] }
+            );
+            console.log('    Resultado:', principalResult[0]);
+            
+            // Commit
+            await sequelize.query('COMMIT');
+            
+            console.log('✅✅✅ EXCLUSÃO CONCLUÍDA COM SUCESSO!');
+            
+            return res.status(200).json({ 
+                success: true, 
+                message: 'Comentário excluído com sucesso!' 
+            });
+            
+        } catch (deleteError) {
+            // Rollback em caso de erro
+            await sequelize.query('ROLLBACK');
+            throw deleteError;
+        }
+        
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: 'Erro ao excluir comentário' });
+        console.error('❌❌❌ ERRO NA EXCLUSÃO:', error);
+        console.error('Mensagem:', error.message);
+        console.error('Stack:', error.stack);
+        
+        return res.status(500).json({ 
+            success: false, 
+            message: 'Erro interno do servidor',
+            error: error.message 
+        });
     }
 });
+
 
 // ====================================================
 // NOVAS ROTAS PARA RESPOSTAS A COMENTÁRIOS
@@ -551,45 +658,6 @@ router.delete('/respostas/:respostaId', authMiddleware, async (req, res) => {
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: 'Erro ao excluir resposta' });
-    }
-});
-
-// GET /pesquisar - Pesquisar livros
-
-router.get('/pesquisar', authMiddleware, async (req, res) => {
-    try {
-        const { q } = req.query;
-        
-        if (!q || q.trim().length === 0) {
-            return res.status(400).json({ 
-                message: "Digite algo para pesquisar." 
-            });
-        }
-
-        // Pesquisa por título, autor ou descrição
-        const { Op } = require('sequelize');
-        const livros = await Livros.findAll({
-            where: {
-                [Op.or]: [
-                    { titulo: { [Op.like]: `%${q}%` } },
-                    { autor: { [Op.like]: `%${q}%` } },
-                    { descricao_livro: { [Op.like]: `%${q}%` } }
-                ]
-            },
-            limit: 10,
-            order: [['createdAt', 'DESC']]
-        });
-
-        return res.status(200).json({
-            livros,
-            total: livros.length
-        });
-
-    } catch (error) {
-        console.error("Erro ao pesquisar livros:", error);
-        return res.status(500).json({ 
-            message: "Erro interno ao pesquisar livros." 
-        });
     }
 });
 

@@ -76,7 +76,6 @@ db.authenticate()
     
     app.listen(PORT, () => {
         console.log(`🚀 Servidor backend rodando em http://localhost:${PORT}`);
-        console.log(`🔍 Rota de pesquisa: POST /livros/pesquisar?q=termo`);
     });
   })
   .catch(err => {
